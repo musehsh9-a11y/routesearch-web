@@ -974,7 +974,8 @@ export default function Calculator() {
     } catch {}
   }, [])
 
-  const ready = !!from && !!to && (!showVia || !!via)
+  // 経由地の行を開いたままでも、未選択なら経由地なしとして計算できる
+  const ready = !!from && !!to
 
   function navigate(f: Place, v: Place, t: Place) {
     if (!f || !t) return
