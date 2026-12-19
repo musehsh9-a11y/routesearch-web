@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import {
   ArrowDownUp,
   Car,
+  ChevronDown,
   Clock,
   Fuel,
   History,
@@ -21,20 +22,10 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { cn } from "@/lib/utils"
 
 // ---------- types ----------
 type NodeItem = {
@@ -297,17 +288,21 @@ function IcPicker({
 
   return (
     <div className="relative">
-      <div className="flex items-start gap-3">
-        <span className={cn("mt-2.5 size-3 shrink-0 rounded-full ", dotClass)} />
-        <div className="min-w-0 flex-1">
-          <div className="text-xs font-bold tracking-wider text-muted-foreground">{label}</div>
+      <div className="flex items-start gap-3.5">
+        <span className="mt-[7px] flex w-3 shrink-0 justify-center">
+          <span className="size-2.5 rounded-full bg-slate-400" />
+        </span>
+        <div className="min-w-0 flex-1 pr-10">
+          <div className="text-[11px] font-semibold tracking-wide text-slate-500">
+            {label}
+          </div>
           {value ? (
-            <div className="flex items-center gap-2">
-              <div className="min-w-0 flex-1 py-1">
-                <div className="truncate text-lg font-bold leading-tight">
+            <div className="flex items-center gap-1">
+              <div className="min-w-0 flex-1 py-0.5">
+                <div className="truncate text-xl font-bold leading-snug tracking-tight text-slate-800">
                   {value.placeName ?? value.node.name}
                 </div>
-                <div className="truncate text-xs text-muted-foreground">
+                <div className="truncate text-xs text-slate-500">
                   {value.placeName
                     ? `最寄りIC：${value.node.name}（${value.node.route_name}）`
                     : `${value.node.route_name}（${KIND_LABEL[value.node.kind] ?? value.node.kind}）`}
@@ -318,12 +313,13 @@ function IcPicker({
                 variant="ghost"
                 size="icon"
                 aria-label={`${label}をクリア`}
+                className="size-8 shrink-0 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200"
                 onClick={() => {
                   onChange(null)
                   setText("")
                 }}
               >
-                <X />
+                <X className="size-4" />
               </Button>
             </div>
           ) : (
@@ -331,7 +327,7 @@ function IcPicker({
               value={text}
               placeholder={placeholder}
               aria-label={label}
-              className="mt-1 h-11 text-base"
+              className="mt-1 h-11 rounded-xl border-0 bg-[#f2f2f7] px-3.5 text-base font-medium shadow-none placeholder:font-normal placeholder:text-slate-400 focus-visible:ring-2 focus-visible:ring-primary/40"
               onChange={(e) => {
                 setText(e.target.value)
                 setOpen(true)
@@ -344,33 +340,35 @@ function IcPicker({
         </div>
       </div>
       {open && !value && text.trim() && (
-        <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg">
+        <div className="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-black/[0.06]">
           {placeError ? (
-            <div className="px-4 py-3 text-sm text-muted-foreground">{placeError}</div>
+            <div className="px-5 py-4 text-sm text-slate-500">{placeError}</div>
           ) : empty ? (
-            <div className="px-4 py-3 text-sm text-muted-foreground">
+            <div className="px-5 py-4 text-sm text-slate-500">
               見つかりませんでした。地名やIC名でお試しください。
             </div>
           ) : (
-            <div className="max-h-80 overflow-y-auto py-1">
+            <div className="max-h-80 overflow-y-auto py-1.5">
               {places.length > 0 && (
                 <>
-                  <div className="px-4 pb-1 pt-2 text-xs font-bold text-muted-foreground">
+                  <div className="px-5 pb-1 pt-2.5 text-[11px] font-bold tracking-wider text-slate-400">
                     地名・施設
                   </div>
-                  <ul>
+                  <ul className="divide-y divide-slate-100">
                     {places.map((pl, i) => (
                       <li key={`${pl.name}-${i}`}>
                         <button
                           type="button"
-                          className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-accent"
+                          className="flex w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-slate-50 active:bg-slate-100"
                           onMouseDown={(e) => e.preventDefault()}
                           onClick={() => pickPlace(pl)}
                         >
-                          <MapPin className="shrink-0 text-rose-500" />
+                          <MapPin className="size-[18px] shrink-0 text-rose-500" />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate font-medium">{pl.name}</span>
-                            <span className="block truncate text-xs text-muted-foreground">
+                            <span className="block truncate text-[15px] font-medium text-slate-800">
+                              {pl.name}
+                            </span>
+                            <span className="block truncate text-xs text-slate-500">
                               {pl.display}
                             </span>
                           </span>
@@ -382,29 +380,33 @@ function IcPicker({
               )}
               {items.length > 0 && (
                 <>
-                  <div className="px-4 pb-1 pt-2 text-xs font-bold text-muted-foreground">
+                  <div className="px-5 pb-1 pt-2.5 text-[11px] font-bold tracking-wider text-slate-400">
                     IC
                   </div>
-                  <ul>
+                  <ul className="divide-y divide-slate-100">
                     {items.map((n) => (
                       <li key={n.node_id}>
                         <button
                           type="button"
-                          className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-accent"
+                          className="flex w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-slate-50 active:bg-slate-100"
                           onMouseDown={(e) => e.preventDefault()}
                           onClick={() => {
                             onChange({ node: n })
                             setOpen(false)
                           }}
                         >
-                          <MapPin className="shrink-0 text-primary" />
+                          <MapPin className="size-[18px] shrink-0 text-primary" />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate font-medium">{n.name}</span>
-                            <span className="block truncate text-xs text-muted-foreground">
+                            <span className="block truncate text-[15px] font-medium text-slate-800">
+                              {n.name}
+                            </span>
+                            <span className="block truncate text-xs text-slate-500">
                               {n.route_name}
                             </span>
                           </span>
-                          <Badge variant="secondary">{KIND_LABEL[n.kind] ?? n.kind}</Badge>
+                          <Badge variant="secondary" className="shrink-0">
+                            {KIND_LABEL[n.kind] ?? n.kind}
+                          </Badge>
                         </button>
                       </li>
                     ))}
@@ -412,8 +414,8 @@ function IcPicker({
                 </>
               )}
               {loading && (
-                <div className="flex items-center gap-2 px-4 py-3 text-sm text-muted-foreground">
-                  <Loader2 className="animate-spin" /> 検索中…
+                <div className="flex items-center gap-2 px-5 py-3.5 text-sm text-slate-500">
+                  <Loader2 className="size-4 animate-spin" /> 検索中…
                 </div>
               )}
             </div>
@@ -580,394 +582,471 @@ export default function Calculator() {
     } catch {}
   }
 
+  const departureLabel = (() => {
+    const d = new Date(departure)
+    if (Number.isNaN(d.getTime())) return departure.replace("T", " ")
+    return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}-発`
+  })()
+  const arrivalLabel = (() => {
+    if (minutes == null) return null
+    const d = new Date(departure)
+    if (Number.isNaN(d.getTime())) return null
+    const a = new Date(d.getTime() + minutes * 60000)
+    return `${String(a.getHours()).padStart(2, "0")}:${String(a.getMinutes()).padStart(2, "0")}頃`
+  })()
+  const durationLabel =
+    minutes == null
+      ? "—"
+      : `約${Math.floor(minutes / 60)}時間${minutes % 60 ? `${minutes % 60}分` : ""}`
+
   return (
-    <div className="flex flex-col gap-5">
-      {/* 検索フォーム */}
-      <Card className="overflow-hidden shadow-sm">
-        <CardHeader className="border-b bg-white">
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Route className="text-primary" />
-            高速料金を検索
-          </CardTitle>
-          <CardDescription>
-            地名・施設名・IC名を入力して候補から選んでください。ETC・通常・割引料金をまとめて表示します。
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-5 pt-5">
-          <div className="relative flex flex-col gap-4">
-            <IcPicker label="出発地" dotClass="bg-primary" value={from} onChange={setFrom} placeholder="地名・施設名・IC名（例：なんば、前橋）" />
-            {showVia ? (
-              <div className="flex items-start gap-2">
-                <div className="min-w-0 flex-1">
-                  <IcPicker label="経由地" dotClass="bg-amber-500" value={via} onChange={setVia} placeholder="経由する地名・IC名" />
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="mt-6"
-                  aria-label="経由地を削除"
-                  onClick={() => {
-                    setShowVia(false)
-                    setVia(null)
-                  }}
-                >
-                  <Trash2 />
-                </Button>
-              </div>
-            ) : (
+    <div className="flex flex-col gap-3">
+      {/* ルートカード（アプリの入力画面） */}
+      <section
+        aria-label="出発地と到着地"
+        className="relative rounded-[20px] bg-white px-5 py-5 shadow-[0_1px_3px_rgba(0,0,0,0.05)]"
+      >
+        <div className="relative flex flex-col gap-4">
+          <span
+            aria-hidden
+            className="absolute bottom-8 left-[5px] top-8 border-l-2 border-dotted border-slate-300"
+          />
+          <IcPicker label="From" dotClass="" value={from} onChange={setFrom} placeholder="地名・施設名・IC名" />
+          {showVia ? (
+            <div className="relative">
+              <IcPicker label="Via" dotClass="" value={via} onChange={setVia} placeholder="経由する地名・IC名" />
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
-                className="self-start text-primary"
-                onClick={() => setShowVia(true)}
-              >
-                <Plus data-icon="inline-start" /> 経由地を追加
-              </Button>
-            )}
-            <IcPicker label="到着地" dotClass="bg-rose-500" value={to} onChange={setTo} placeholder="地名・施設名・IC名（例：東京駅、京都南）" />
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              aria-label="出発と到着を入れ替え"
-              className="absolute right-0 top-10 rounded-full"
-              onClick={() => {
-                setFrom(to)
-                setTo(from)
-              }}
-            >
-              <ArrowDownUp />
-            </Button>
-          </div>
-
-          <Separator />
-
-          <FieldGroup>
-            <Field>
-              <FieldLabel className="flex items-center gap-1.5">
-                <Car className="text-primary" /> 車種
-              </FieldLabel>
-              <ToggleGroup
-                value={[vehicle]}
-                onValueChange={(v: string[]) => v[0] && setVehicle(v[0])}
-                className="flex flex-wrap"
-                aria-label="車種"
-              >
-                {VEHICLES.map((v) => (
-                  <ToggleGroupItem key={v.value} value={v.value} variant="outline">
-                    {v.label}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field>
-                <FieldLabel htmlFor="departure" className="flex items-center gap-1.5">
-                  <Clock className="text-primary" /> 出発日時
-                </FieldLabel>
-                <div className="flex gap-2">
-                  <Input
-                    id="departure"
-                    type="datetime-local"
-                    value={departure}
-                    onChange={(e) => setDeparture(e.target.value)}
-                    className="h-11 min-w-0 flex-1"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-11 shrink-0"
-                    onClick={() => setDeparture(localInputValue(new Date()))}
-                  >
-                    現在時刻
-                  </Button>
-                </div>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="people" className="flex items-center gap-1.5">
-                  <Users className="text-primary" /> 人数（割り勘）
-                </FieldLabel>
-                <Input
-                  id="people"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={99}
-                  value={people}
-                  onChange={(e) => setPeople(e.target.value)}
-                  className="h-11"
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="economy" className="flex items-center gap-1.5">
-                  <Fuel className="text-primary" /> 燃費（km/L）
-                </FieldLabel>
-                <Input
-                  id="economy"
-                  type="number"
-                  inputMode="decimal"
-                  step="0.1"
-                  min={1}
-                  value={fuelEconomy}
-                  onChange={(e) => setFuelEconomy(e.target.value)}
-                  className="h-11"
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="fuel-price">ガソリン価格（円/L）</FieldLabel>
-                <Input
-                  id="fuel-price"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  value={fuelPrice}
-                  onChange={(e) => setFuelPrice(e.target.value)}
-                  className="h-11"
-                />
-              </Field>
-            </div>
-          </FieldGroup>
-
-          <Button
-            type="button"
-            size="lg"
-            className="h-13 w-full text-base font-bold"
-            disabled={!ready || loading}
-            onClick={() => run()}
-          >
-            {loading ? <Loader2 data-icon="inline-start" className="animate-spin" /> : <Search data-icon="inline-start" />}
-            {loading ? "計算中…" : "料金を計算する"}
-          </Button>
-          {!ready && (
-            <p className="text-center text-xs text-muted-foreground">
-              出発地と到着地を選ぶと計算できます
-            </p>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* 人気区間・履歴 */}
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-bold">人気の区間</span>
-          {PRESETS.map((p) => (
-            <Button
-              key={p.label}
-              type="button"
-              variant="outline"
-              size="sm"
-              className="rounded-full"
-              onClick={() => {
-                setFrom({ node: p.from })
-                setTo({ node: p.to })
-                setShowVia(false)
-                setVia(null)
-                run({ node: p.from }, null, { node: p.to })
-              }}
-            >
-              {p.label}
-            </Button>
-          ))}
-        </div>
-        {history.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="flex items-center gap-1 text-sm font-bold">
-              <History className="text-primary" /> 履歴
-            </span>
-            {history.map((h) => (
-              <Button
-                key={`${h.from.node_id}-${h.via?.node_id ?? ""}-${h.to.node_id}`}
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="rounded-full"
+                size="icon"
+                aria-label="経由地を削除"
+                className="absolute right-0 top-0 size-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200"
                 onClick={() => {
-                  setFrom({ node: h.from })
-                  setTo({ node: h.to })
-                  setVia(h.via ? { node: h.via } : null)
-                  setShowVia(!!h.via)
-                  run({ node: h.from }, h.via ? { node: h.via } : null, { node: h.to })
+                  setShowVia(false)
+                  setVia(null)
                 }}
               >
-                {h.from.name} → {h.via ? `${h.via.name} → ` : ""}
-                {h.to.name}
+                <Trash2 className="size-4" />
               </Button>
-            ))}
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="flex items-center gap-3.5 py-0.5 text-left"
+              onClick={() => setShowVia(true)}
+            >
+              <span className="flex w-3 shrink-0 justify-center">
+                <Plus className="size-4 text-slate-400" />
+              </span>
+              <span className="text-[15px] font-medium text-slate-500">
+                経由地を追加
+              </span>
+            </button>
+          )}
+          <IcPicker label="To" dotClass="" value={to} onChange={setTo} placeholder="地名・施設名・IC名" />
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="出発と到着を入れ替え"
+          className="absolute right-4 top-1/2 size-10 -translate-y-1/2 rounded-full bg-[#f2f2f7] text-slate-700 shadow-none hover:bg-slate-200"
+          onClick={() => {
+            setFrom(to)
+            setTo(from)
+          }}
+        >
+          <ArrowDownUp className="size-5" />
+        </Button>
+      </section>
+
+      {/* 条件カード（iOS設定画面風のグループドリスト） */}
+      <section
+        aria-label="検索条件"
+        className="overflow-hidden rounded-[20px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)]"
+      >
+        <div className="px-5 py-4">
+          <div className="mb-2.5 flex items-center gap-2 text-[13px] font-bold text-slate-500">
+            <Car className="size-4 text-primary" /> 車種
           </div>
+          <ToggleGroup
+            value={[vehicle]}
+            onValueChange={(v: string[]) => v[0] && setVehicle(v[0])}
+            spacing={0}
+            className="grid w-full grid-cols-5 rounded-[10px] bg-[#e9e9ee] p-[3px]"
+            aria-label="車種"
+          >
+            {VEHICLES.map((v) => (
+              <ToggleGroupItem
+                key={v.value}
+                value={v.value}
+                className="h-8 rounded-lg px-0 text-[13px] font-medium text-slate-600 data-[pressed]:bg-white! data-[pressed]:font-bold data-[pressed]:text-slate-900 data-[pressed]:shadow-sm"
+              >
+                {v.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
+        <div className="mx-5 border-t border-slate-100" />
+        <div className="flex items-center gap-3 px-5 py-3.5">
+          <span className="flex shrink-0 items-center gap-2 text-[15px] font-medium text-slate-800">
+            <Clock className="size-[18px] text-primary" /> 出発日時
+          </span>
+          <Input
+            id="departure"
+            type="datetime-local"
+            aria-label="出発日時"
+            value={departure}
+            onChange={(e) => setDeparture(e.target.value)}
+            className="ml-auto h-10 min-w-0 flex-1 border-0 bg-transparent px-0 text-right text-sm tabular-nums shadow-none focus-visible:ring-0"
+          />
+          <button
+            type="button"
+            className="shrink-0 text-sm font-medium text-primary hover:opacity-70"
+            onClick={() => setDeparture(localInputValue(new Date()))}
+          >
+            現在時刻
+          </button>
+        </div>
+        <div className="mx-5 border-t border-slate-100" />
+        <div className="grid grid-cols-3 divide-x divide-slate-100">
+          {[
+            {
+              id: "economy",
+              label: "燃費",
+              unit: "km/L",
+              value: fuelEconomy,
+              set: setFuelEconomy,
+              step: "0.1",
+              mode: "decimal" as const,
+            },
+            {
+              id: "fuel-price",
+              label: "ガソリン価格",
+              unit: "円/L",
+              value: fuelPrice,
+              set: setFuelPrice,
+              step: "1",
+              mode: "numeric" as const,
+            },
+            {
+              id: "people",
+              label: "人数",
+              unit: "人",
+              value: people,
+              set: setPeople,
+              step: "1",
+              mode: "numeric" as const,
+            },
+          ].map((f) => (
+            <div key={f.id} className="px-4 py-3.5">
+              <label
+                htmlFor={f.id}
+                className="flex items-center gap-1 text-xs font-bold text-slate-500"
+              >
+                {f.id === "economy" && <Fuel className="size-3.5 text-primary" />}
+                {f.id === "people" && <Users className="size-3.5 text-primary" />}
+                {f.label}
+              </label>
+              <div className="mt-1 flex items-baseline gap-1">
+                <Input
+                  id={f.id}
+                  type="number"
+                  inputMode={f.mode}
+                  step={f.step}
+                  min={1}
+                  value={f.value}
+                  onChange={(e) => f.set(e.target.value)}
+                  className="h-8 w-full min-w-0 border-0 bg-transparent px-0 text-lg font-bold tabular-nums text-slate-800 shadow-none focus-visible:ring-0"
+                />
+                <span className="shrink-0 text-xs text-slate-500">{f.unit}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <Button
+        type="button"
+        className="h-[52px] w-full rounded-full text-[17px] font-bold shadow-none"
+        disabled={!ready || loading}
+        onClick={() => run()}
+      >
+        {loading ? (
+          <Loader2 data-icon="inline-start" className="animate-spin" />
+        ) : (
+          <Search data-icon="inline-start" />
         )}
+        {loading ? "計算中…" : "料金を計算する"}
+      </Button>
+      {!ready && (
+        <p className="-mt-1 text-center text-xs text-slate-500">
+          出発地と到着地を選ぶと計算できます
+        </p>
+      )}
+
+      {/* 人気区間・履歴：横スクロールチップ */}
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {PRESETS.map((p) => (
+          <button
+            key={p.label}
+            type="button"
+            className="shrink-0 rounded-full bg-white px-3.5 py-2 text-[13px] font-medium text-slate-700 shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition-colors hover:text-primary active:bg-slate-100"
+            onClick={() => {
+              setFrom({ node: p.from })
+              setTo({ node: p.to })
+              setShowVia(false)
+              setVia(null)
+              run({ node: p.from }, null, { node: p.to })
+            }}
+          >
+            {p.label}
+          </button>
+        ))}
+        {history.map((h) => (
+          <button
+            key={`${h.from.node_id}-${h.via?.node_id ?? ""}-${h.to.node_id}`}
+            type="button"
+            className="flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-[13px] font-medium text-slate-700 shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition-colors hover:text-primary active:bg-slate-100"
+            onClick={() => {
+              setFrom({ node: h.from })
+              setTo({ node: h.to })
+              setVia(h.via ? { node: h.via } : null)
+              setShowVia(!!h.via)
+              run({ node: h.from }, h.via ? { node: h.via } : null, { node: h.to })
+            }}
+          >
+            <History className="size-3.5 text-slate-400" />
+            {h.from.name} → {h.via ? `${h.via.name} → ` : ""}
+            {h.to.name}
+          </button>
+        ))}
       </div>
 
       {error && (
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="rounded-[20px] border-0 bg-white">
           <AlertTitle>計算できませんでした</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
       {loading && (
-        <Card aria-hidden>
-          <CardContent className="flex flex-col gap-3 pt-5">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-16 w-full" />
-          </CardContent>
-        </Card>
+        <div aria-hidden className="flex flex-col gap-3">
+          <Skeleton className="h-14 rounded-[20px] bg-white" />
+          <Skeleton className="h-28 rounded-[20px] bg-white" />
+          <Skeleton className="h-24 rounded-[20px] bg-white" />
+        </div>
       )}
 
-      {/* 結果 */}
+      {/* 結果：アプリのResult画面 */}
       {result && !loading && (
-        <div ref={resultRef} className="scroll-mt-4">
-          <Card className="overflow-hidden shadow-sm">
-            <CardHeader className="gap-3 border-b bg-white">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <CardTitle className="text-lg">計算結果</CardTitle>
-                  <CardDescription>
-                    {departure.replace("T", " ")} 出発 ・{" "}
-                    {VEHICLES.find((v) => v.value === vehicle)?.label}
-                  </CardDescription>
-                </div>
-                <Button type="button" variant="outline" size="sm" onClick={share}>
-                  <Share2 data-icon="inline-start" /> シェア
-                </Button>
-              </div>
-              <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
-                <TabsList className="grid h-auto w-full grid-cols-3">
-                  {[
-                    { value: "etc", label: "ETC", amount: result.applied.etc },
-                    { value: "etc2", label: "ETC2.0", amount: result.applied.etc },
-                    { value: "normal", label: "通常", amount: result.fares.normal },
-                  ].map((t) => (
-                    <TabsTrigger key={t.value} value={t.value} className="flex-col gap-0 py-2">
-                      <span className="text-xs font-bold">{t.label}</span>
-                      <span className="text-base font-extrabold tabular-nums">{yen(t.amount)}</span>
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </Tabs>
-              {tab !== "normal" && (
-                <Badge className="w-fit">{BASIS_LABEL[result.applied.basis] ?? "ETC料金"}</Badge>
-              )}
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4 pt-5">
-              {/* From/To */}
-              <div className="rounded-xl border p-4">
-                <div className="flex items-center gap-3">
-                  <span className="size-3 shrink-0 rounded-full bg-primary " />
+        <div ref={resultRef} className="flex scroll-mt-20 flex-col gap-3 pt-4">
+          <div className="flex items-baseline justify-between gap-3 px-1">
+            <h2 className="text-[28px] font-extrabold tracking-tight text-slate-900">
+              Result
+            </h2>
+            <p className="shrink-0 text-[13px] font-medium text-slate-600">
+              {departureLabel}
+            </p>
+          </div>
+
+          <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
+            <TabsList
+              variant="line"
+              className="grid h-auto w-full grid-cols-3 gap-0 border-b border-slate-200 bg-transparent p-0"
+            >
+              {[
+                { value: "etc", label: "ETC", amount: result.applied.etc },
+                { value: "etc2", label: "ETC2.0", amount: result.applied.etc },
+                { value: "normal", label: "通常", amount: result.fares.normal },
+              ].map((t) => (
+                <TabsTrigger
+                  key={t.value}
+                  value={t.value}
+                  className="relative flex-col gap-0.5 rounded-none px-1 pb-2.5 pt-1 text-slate-500 after:hidden data-active:bg-transparent data-active:text-slate-900"
+                >
+                  <span className="text-[13px] font-semibold">{t.label}</span>
+                  <span className="text-[15px] font-bold tabular-nums">
+                    {yen(t.amount)}
+                  </span>
+                  {tab === t.value && (
+                    <span
+                      aria-hidden
+                      className="absolute inset-x-0 -bottom-px h-[3px] rounded-full bg-gradient-to-r from-violet-500 to-cyan-400"
+                    />
+                  )}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+
+          <div className="flex items-center justify-center gap-10 pb-1 pt-3">
+            <a
+              href="#breakdown"
+              className="flex flex-col items-center gap-0.5 text-primary hover:opacity-70"
+            >
+              <span className="text-lg font-semibold leading-none">$</span>
+              <span className="text-xs font-medium">料金内訳</span>
+            </a>
+            <button
+              type="button"
+              onClick={share}
+              className="flex flex-col items-center gap-0.5 text-primary hover:opacity-70"
+            >
+              <Share2 className="size-[18px]" />
+              <span className="text-xs font-medium">シェア</span>
+            </button>
+            {tab !== "normal" && (
+              <Badge className="rounded-full">{BASIS_LABEL[result.applied.basis] ?? "ETC料金"}</Badge>
+            )}
+          </div>
+
+          <section
+            aria-label="区間"
+            className="relative rounded-[20px] bg-white px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.05)]"
+          >
+            <span
+              aria-hidden
+              className="absolute bottom-9 left-[25px] top-9 border-l-2 border-dotted border-slate-300"
+            />
+            <div className="relative flex flex-col gap-3">
+              {[
+                { label: "From", place: from },
+                ...(showVia && via ? [{ label: "Via", place: via }] : []),
+                { label: "To", place: to },
+              ].map((row) => (
+                <div key={row.label} className="flex items-start gap-3.5">
+                  <span className="mt-[7px] flex w-3 shrink-0 justify-center">
+                    <span className="size-2.5 rounded-full bg-slate-400" />
+                  </span>
                   <div className="min-w-0">
-                    <div className="text-xs text-muted-foreground">出発</div>
-                    <div className="truncate font-bold">{from?.placeName ?? from?.node.name}</div>
-                  </div>
-                </div>
-                {showVia && via && (
-                  <div className="flex items-center gap-3 py-1">
-                    <span className="ml-1 h-5 border-l-2 border-dotted border-primary/40" />
-                    <span className="size-2.5 shrink-0 rounded-full bg-amber-500" />
-                    <div className="min-w-0">
-                      <div className="text-xs text-muted-foreground">経由</div>
-                      <div className="truncate font-bold">{via.placeName ?? via.node.name}</div>
+                    <div className="text-[11px] font-semibold tracking-wide text-slate-500">
+                      {row.label}
                     </div>
-                  </div>
-                )}
-                <div className="flex items-center gap-3 pt-1">
-                  <span className="size-3 shrink-0 rounded-full bg-rose-500 " />
-                  <div className="min-w-0">
-                    <div className="text-xs text-muted-foreground">到着</div>
-                    <div className="truncate font-bold">{to?.placeName ?? to?.node.name}</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* 紺バー */}
-              <div className="flex items-center justify-between rounded-xl bg-[oklch(0.24_0.06_260)] px-4 py-3 text-white">
-                <span className="flex items-center gap-2 text-sm">
-                  <Clock /> 約{minutes != null ? `${Math.floor(minutes / 60)}時間${minutes % 60 ? `${minutes % 60}分` : ""}` : "—"}
-                </span>
-                <span className="font-bold tabular-nums">{kmText(result.distance_km)}</span>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-xl border bg-white p-4">
-                  <div className="text-xs font-bold text-muted-foreground">合計金額</div>
-                  <div className="mt-1 text-3xl font-extrabold tabular-nums text-primary">
-                    {yen(total)}
-                  </div>
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    高速料金＋ガソリン代
-                  </div>
-                </div>
-                <div className="rounded-xl border p-4">
-                  <div className="text-xs font-bold text-muted-foreground">
-                    一人あたり（{peopleCount}人）
-                  </div>
-                  <div className="mt-1 text-3xl font-extrabold tabular-nums">{yen(perPerson)}</div>
-                  <div className="mt-1 text-xs text-muted-foreground">割り勘の目安（切り上げ）</div>
-                </div>
-              </div>
-
-              <div className="rounded-xl border">
-                <div className="border-b px-4 py-3 font-bold">内訳</div>
-                <dl className="flex flex-col gap-2 px-4 py-3 text-sm">
-                  <div className="flex justify-between">
-                    <dt className="text-muted-foreground">
-                      高速料金（{tab === "normal" ? "通常" : tab === "etc2" ? "ETC2.0" : "ETC"}）
-                    </dt>
-                    <dd className="font-bold tabular-nums">{yen(toll)}</dd>
-                  </div>
-                  <div className="flex justify-between">
-                    <dt className="text-muted-foreground">
-                      ガソリン代（{kmText(result.distance_km)} ÷ {fuelEconomy}km/L × {fuelPrice}円/L）
-                    </dt>
-                    <dd className="font-bold tabular-nums">{yen(gasoline)}</dd>
-                  </div>
-                  <Separator />
-                  <div className="flex justify-between">
-                    <dt className="text-muted-foreground">通常料金</dt>
-                    <dd className="tabular-nums">{yen(result.fares.normal)}</dd>
-                  </div>
-                  <div className="flex justify-between">
-                    <dt className="text-muted-foreground">ETC料金（割引前）</dt>
-                    <dd className="tabular-nums">{yen(result.fares.etc)}</dd>
-                  </div>
-                  <div className="flex justify-between">
-                    <dt className="text-muted-foreground">深夜割引料金</dt>
-                    <dd className="tabular-nums">{yen(result.fares.midnight)}</dd>
-                  </div>
-                  <div className="flex justify-between">
-                    <dt className="text-muted-foreground">休日割引料金</dt>
-                    <dd className="tabular-nums">{yen(result.fares.holiday)}</dd>
-                  </div>
-                </dl>
-              </div>
-
-              {result.breakdown.length > 0 && (
-                <details className="rounded-xl border">
-                  <summary className="cursor-pointer px-4 py-3 font-bold">
-                    道路別の内訳・通過IC
-                  </summary>
-                  <div className="flex flex-col gap-3 border-t px-4 py-3 text-sm">
-                    {result.breakdown.map((r) => (
-                      <div key={r.route_id} className="flex justify-between gap-3">
-                        <span>{r.route_name}</span>
-                        <span className="tabular-nums text-muted-foreground">
-                          {r.km.toFixed(1)} km
-                        </span>
+                    <div className="truncate text-lg font-bold leading-snug tracking-tight text-slate-800">
+                      {row.place?.placeName ?? row.place?.node.name}
+                    </div>
+                    {row.place?.placeName && (
+                      <div className="truncate text-xs text-slate-500">
+                        最寄りIC：{row.place.node.name}
                       </div>
-                    ))}
-                    <Separator />
-                    <p className="leading-relaxed text-muted-foreground">
-                      {result.passed.map((p) => p.name).join(" → ")}
-                    </p>
+                    )}
                   </div>
-                </details>
-              )}
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                ※料金は目安です。実際の料金は道路事業者の公式情報をご確認ください。所要時間は距離からの概算です。
-              </p>
-            </CardContent>
-          </Card>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <div className="rounded-[16px] bg-[#232a3d] px-5 py-3.5 text-[15px] font-medium text-white">
+            {departure.slice(11, 16)} → {arrivalLabel ?? "—"}（{durationLabel}）・
+            {result.distance_km != null ? `${Math.round(result.distance_km)}km` : "—"}
+          </div>
+
+          <section
+            aria-label="合計金額"
+            className="flex items-center justify-between gap-4 rounded-[20px] bg-white px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.05)]"
+          >
+            <div>
+              <div className="text-[32px] font-extrabold leading-none tabular-nums tracking-tight text-slate-800">
+                {total != null ? total.toLocaleString("ja-JP") : "—"}
+              </div>
+              <div className="mt-1.5 text-xs font-medium text-slate-500">合計金額</div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-lg text-slate-400">÷</span>
+              <Input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={99}
+                aria-label="人数"
+                value={people}
+                onChange={(e) => setPeople(e.target.value)}
+                className="h-11 w-16 rounded-xl border-slate-200 text-center text-base font-bold tabular-nums shadow-none"
+              />
+            </div>
+          </section>
+
+          <section
+            aria-label="一人あたり"
+            className="rounded-[20px] bg-white px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.05)]"
+          >
+            <div className="text-[32px] font-extrabold leading-none tabular-nums tracking-tight text-slate-800">
+              {perPerson != null ? perPerson.toLocaleString("ja-JP") : "—"}
+            </div>
+            <div className="mt-1.5 text-xs font-medium text-slate-500">
+              一人あたり（{peopleCount}人・切り上げ）
+            </div>
+          </section>
+
+          <section
+            id="breakdown"
+            aria-label="内訳"
+            className="scroll-mt-20 rounded-[20px] bg-white px-5 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.05)]"
+          >
+            <dl className="divide-y divide-slate-100">
+              <div className="flex items-center gap-3 py-3.5">
+                <span aria-hidden className="size-3.5 shrink-0 rounded-[4px] bg-primary" />
+                <dt className="flex-1 text-[15px] font-medium text-slate-800">
+                  高速料金（{tab === "normal" ? "通常" : tab === "etc2" ? "ETC2.0" : "ETC"}）
+                </dt>
+                <dd className="text-[15px] font-bold tabular-nums text-slate-800">
+                  {yen(toll)}
+                </dd>
+              </div>
+              <div className="flex items-center gap-3 py-3.5">
+                <span aria-hidden className="size-3.5 shrink-0 rounded-[4px] bg-cyan-400" />
+                <dt className="flex-1 text-[15px] font-medium text-slate-800">
+                  ガソリン代
+                  <span className="block text-xs font-normal text-slate-500">
+                    {kmText(result.distance_km)} ÷ {fuelEconomy}km/L × {fuelPrice}円/L
+                  </span>
+                </dt>
+                <dd className="text-[15px] font-bold tabular-nums text-slate-800">
+                  {yen(gasoline)}
+                </dd>
+              </div>
+              {[
+                ["通常料金", result.fares.normal],
+                ["ETC料金（割引前）", result.fares.etc],
+                ["深夜割引料金", result.fares.midnight],
+                ["休日割引料金", result.fares.holiday],
+              ].map(([label, value]) => (
+                <div key={label as string} className="flex items-center gap-3 py-3">
+                  <span aria-hidden className="size-3.5 shrink-0" />
+                  <dt className="flex-1 text-sm text-slate-500">{label}</dt>
+                  <dd className="text-sm tabular-nums text-slate-600">
+                    {yen(value as number | null)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          {result.breakdown.length > 0 && (
+            <details className="group rounded-[20px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-[15px] font-bold text-slate-800 [&::-webkit-details-marker]:hidden">
+                道路別の内訳・通過IC
+                <ChevronDown className="size-4 text-slate-400 transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="flex flex-col gap-2.5 border-t border-slate-100 px-5 py-4 text-sm">
+                {result.breakdown.map((r) => (
+                  <div key={r.route_id} className="flex justify-between gap-3">
+                    <span className="font-medium text-slate-700">{r.route_name}</span>
+                    <span className="tabular-nums text-slate-500">
+                      {r.km.toFixed(1)} km
+                    </span>
+                  </div>
+                ))}
+                <p className="border-t border-slate-100 pt-3 leading-relaxed text-slate-500">
+                  {result.passed.map((p) => p.name).join(" → ")}
+                </p>
+              </div>
+            </details>
+          )}
+          <p className="px-1 text-xs leading-relaxed text-slate-500">
+            ※料金は目安です。実際の料金は道路事業者の公式情報をご確認ください。所要時間は距離からの概算です。
+          </p>
         </div>
       )}
     </div>

@@ -1,7 +1,7 @@
-import { Car, Clock3, Fuel, PiggyBank, Route, Users } from "lucide-react"
+import { Car, ChevronDown, Fuel, Route, Users } from "lucide-react"
 
 import Calculator from "@/components/calculator"
-import Link from "next/link"
+import { ListRow, SectionTitle, SiteFooter, SiteHeader } from "@/components/site-shell"
 import { hubs } from "@/lib/pairs"
 import { SITE_URL } from "./layout"
 
@@ -108,134 +108,129 @@ export default function Page() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <header className="border-b bg-background/80 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icon.png" alt="高速料金計算のアプリアイコン" width={40} height={40} className="size-10 rounded-xl" />
-          <div>
-            <div className="font-extrabold leading-tight">高速料金計算</div>
-            <div className="text-xs text-muted-foreground">
-              ETC・通常・割引・ガソリン代をまとめて
-            </div>
-          </div>
-        </div>
-      </header>
+      <SiteHeader />
 
-      <main className="mx-auto flex max-w-3xl flex-col gap-10 px-4 py-6 sm:py-10">
-        <section className="flex flex-col gap-3 text-center">
-          <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
-            高速料金を、かんたん計算。
-          </h1>
-          <p className="mx-auto max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-            出発ICと到着ICを選ぶだけで、ETC料金・通常料金・深夜割引・休日割引に加えて、
-            ガソリン代と合計、一人あたりの割り勘までまとめて分かります。
-          </p>
+      <main className="mx-auto flex max-w-[680px] flex-col gap-8 px-4 pb-8 pt-5">
+        {/* アプリ画面：タイトル＋計算機が主役 */}
+        <section className="flex flex-col gap-3">
+          <div className="px-1">
+            <h1 className="text-[26px] font-extrabold leading-tight tracking-tight text-slate-900">
+              高速料金を、かんたん計算。
+            </h1>
+            <p className="mt-1 text-sm leading-relaxed text-slate-500">
+              地名・施設名・IC名で検索するだけ。ETC・通常・深夜割引・休日割引、
+              ガソリン代と割り勘までまとめて分かります。
+            </p>
+          </div>
+          <Calculator />
         </section>
 
-        <Calculator />
-
-        <section aria-labelledby="features" className="flex flex-col gap-4">
-          <h2 id="features" className="text-xl font-extrabold">
-            このツールの特徴
-          </h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+        {/* 以下はSEOコンテンツ：iOSグループドリスト */}
+        <section aria-labelledby="features" className="flex flex-col gap-2">
+          <SectionTitle>
+            <span id="features">このツールの特徴</span>
+          </SectionTitle>
+          <div className="divide-y divide-slate-100 overflow-hidden rounded-[20px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
             {FEATURES.map((f) => (
-              <article key={f.title} className="rounded-2xl border bg-card p-5">
-                <f.icon className="text-primary" />
-                <h3 className="mt-3 font-bold">{f.title}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{f.body}</p>
+              <article key={f.title} className="flex gap-3.5 px-5 py-4">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-primary/10">
+                  <f.icon className="size-[18px] text-primary" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-[15px] font-bold text-slate-800">{f.title}</h3>
+                  <p className="mt-0.5 text-sm leading-relaxed text-slate-500">{f.body}</p>
+                </div>
               </article>
             ))}
           </div>
         </section>
 
-        <section aria-labelledby="howto" className="flex flex-col gap-4">
-          <h2 id="howto" className="flex items-center gap-2 text-xl font-extrabold">
-            <Clock3 className="text-primary" /> 使い方
-          </h2>
-          <ol className="flex flex-col gap-3 text-sm leading-relaxed">
-            <li className="rounded-2xl border bg-card p-4">
-              <strong>1. 出発IC・到着ICを選ぶ</strong>
-              <span className="mt-1 block text-muted-foreground">
-                IC名を入力すると候補が出ます。経由地がある場合は「経由地を追加」から指定できます。
-              </span>
-            </li>
-            <li className="rounded-2xl border bg-card p-4">
-              <strong>2. 車種と出発日時を選ぶ</strong>
-              <span className="mt-1 block text-muted-foreground">
-                深夜割引（0〜4時）や休日割引は出発日時で判定します。燃費・ガソリン価格・人数も変更できます。
-              </span>
-            </li>
-            <li className="rounded-2xl border bg-card p-4">
-              <strong>3. 「料金を計算する」を押す</strong>
-              <span className="mt-1 block text-muted-foreground">
-                ETC／ETC2.0／通常の料金、距離、所要時間の目安、ガソリン代、合計、一人あたりが表示されます。
-              </span>
-            </li>
+        <section aria-labelledby="howto" className="flex flex-col gap-2">
+          <SectionTitle>
+            <span id="howto">使い方</span>
+          </SectionTitle>
+          <ol className="divide-y divide-slate-100 overflow-hidden rounded-[20px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
+            {[
+              [
+                "出発地・到着地を選ぶ",
+                "地名・施設名・IC名を入力して候補から選びます。地名の場合は最寄りICから自動で計算します。経由地も追加できます。",
+              ],
+              [
+                "車種と出発日時を選ぶ",
+                "深夜割引（0〜4時）や休日割引は出発日時で判定します。燃費・ガソリン価格・人数も変更できます。",
+              ],
+              [
+                "「料金を計算する」を押す",
+                "ETC／ETC2.0／通常の料金、距離、所要時間の目安、ガソリン代、合計、一人あたりが表示されます。",
+              ],
+            ].map(([title, body], i) => (
+              <li key={title} className="flex gap-3.5 px-5 py-4">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#232a3d] text-[13px] font-bold text-white">
+                  {i + 1}
+                </span>
+                <div className="min-w-0">
+                  <strong className="text-[15px] font-bold text-slate-800">{title}</strong>
+                  <span className="mt-0.5 block text-sm leading-relaxed text-slate-500">
+                    {body}
+                  </span>
+                </div>
+              </li>
+            ))}
           </ol>
         </section>
 
-        <section aria-labelledby="discount" className="flex flex-col gap-3">
-          <h2 id="discount" className="flex items-center gap-2 text-xl font-extrabold">
-            <PiggyBank className="text-primary" /> ETC割引について
-          </h2>
-          <div className="rounded-2xl border bg-card p-5 text-sm leading-relaxed text-muted-foreground">
+        <section aria-labelledby="discount" className="flex flex-col gap-2">
+          <SectionTitle>
+            <span id="discount">ETC割引について</span>
+          </SectionTitle>
+          <div className="rounded-[20px] bg-white px-5 py-4 text-sm leading-relaxed text-slate-500 shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
             <p>
-              <strong className="text-foreground">深夜割引</strong>は毎日0時から4時の間に高速道路を走行すると
-              ETC料金が30%割引、<strong className="text-foreground">休日割引</strong>は土日祝日に地方部の高速道路を
+              <strong className="text-slate-800">深夜割引</strong>は毎日0時から4時の間に高速道路を走行すると
+              ETC料金が30%割引、<strong className="text-slate-800">休日割引</strong>は土日祝日に地方部の高速道路を
               走行するとETC料金が30%割引になります。出発日時を変えて検索すると、割引が適用されるかどうかを
               その場で確認できます。長距離ドライブでは出発時間をずらすだけで数千円変わることもあります。
             </p>
           </div>
         </section>
 
-
-        <section aria-labelledby="ic-list" className="flex flex-col gap-4">
-          <h2 id="ic-list" className="text-xl font-extrabold">
-            主要ICの高速料金一覧
-          </h2>
-          <p className="text-sm leading-relaxed text-muted-foreground">
+        <section aria-labelledby="ic-list" className="flex flex-col gap-2">
+          <SectionTitle>
+            <span id="ic-list">主要ICの高速料金一覧</span>
+          </SectionTitle>
+          <p className="px-1 text-sm leading-relaxed text-slate-500">
             全国の主要インターチェンジから、主要ICまでのETC料金・通常料金を一覧で確認できます。
           </p>
-          <ul className="flex flex-wrap gap-2">
+          <div className="divide-y divide-slate-100 overflow-hidden rounded-[20px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
             {hubs.map((h) => (
-              <li key={h.slug}>
-                <Link
-                  href={`/ic/${h.slug}/`}
-                  className="inline-block rounded-full border bg-card px-3.5 py-1.5 text-sm font-medium hover:border-primary/40 hover:text-primary"
-                >
-                  {h.name}IC
-                </Link>
-              </li>
+              <ListRow
+                key={h.slug}
+                href={`/ic/${h.slug}/`}
+                title={`${h.name}IC`}
+                sub={h.route_name}
+              />
             ))}
-          </ul>
+          </div>
         </section>
 
-        <section aria-labelledby="faq" className="flex flex-col gap-4">
-          <h2 id="faq" className="text-xl font-extrabold">
-            よくある質問
-          </h2>
-          <div className="flex flex-col gap-2">
+        <section aria-labelledby="faq" className="flex flex-col gap-2">
+          <SectionTitle>
+            <span id="faq">よくある質問</span>
+          </SectionTitle>
+          <div className="divide-y divide-slate-100 overflow-hidden rounded-[20px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
             {FAQS.map((f) => (
-              <details key={f.q} className="rounded-2xl border bg-card px-5 py-4">
-                <summary className="cursor-pointer font-bold">{f.q}</summary>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{f.a}</p>
+              <details key={f.q} className="group px-5 py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-bold text-slate-800 [&::-webkit-details-marker]:hidden">
+                  {f.q}
+                  <ChevronDown className="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
+                </summary>
+                <p className="mt-2 text-sm leading-relaxed text-slate-500">{f.a}</p>
               </details>
             ))}
           </div>
         </section>
       </main>
 
-      <footer className="border-t">
-        <div className="mx-auto max-w-3xl px-4 py-6 text-xs leading-relaxed text-muted-foreground">
-          <p className="font-bold text-foreground">高速料金計算</p>
-          <p className="mt-1">
-            表示される料金・距離・所要時間は目安です。実際の料金は走行経路や割引の適用条件によって
-            変わる場合があります。正確な情報は各道路事業者の公式サイトをご確認ください。
-            地名検索にはOpenStreetMap（Nominatim）を利用しています。© OpenStreetMap contributors
-          </p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   )
 }

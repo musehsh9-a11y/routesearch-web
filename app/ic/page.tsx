@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
-import Link from "next/link"
 
 import { hubs } from "@/lib/pairs"
+import { ListRow, SectionTitle, SiteFooter, SiteHeader } from "@/components/site-shell"
 
 export const metadata: Metadata = {
   title: "IC一覧｜主要インターチェンジの高速料金",
@@ -21,49 +21,36 @@ export default function IcIndexPage() {
   const areas = [...new Set(hubs.map((h) => h.area))]
   return (
     <div className="min-h-svh bg-[#f2f2f7]">
-      <header className="border-b bg-background/80 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
-          <Link href="/" className="flex items-center gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icon.png" alt="高速料金計算のアプリアイコン" width={40} height={40} className="size-10 rounded-xl" />
-            <span>
-              <span className="block font-extrabold leading-tight">高速料金計算</span>
-              <span className="block text-xs text-muted-foreground">
-                ETC・通常・割引・ガソリン代をまとめて
-              </span>
-            </span>
-          </Link>
-        </div>
-      </header>
-      <main className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-6 sm:py-10">
-        <section className="flex flex-col gap-3">
-          <h1 className="text-2xl font-extrabold sm:text-3xl">IC一覧</h1>
-          <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+      <SiteHeader />
+      <main className="mx-auto flex max-w-[680px] flex-col gap-6 px-4 pb-8 pt-5">
+        <div className="px-1">
+          <h1 className="text-[26px] font-extrabold leading-tight tracking-tight text-slate-900">
+            IC一覧
+          </h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
             全国の主要インターチェンジ（IC）ごとの高速料金一覧です。
             ICを選ぶと、主要ICへのETC料金・通常料金・距離・所要時間を確認できます。
           </p>
-        </section>
+        </div>
         {areas.map((area) => (
-          <section key={area} className="flex flex-col gap-3">
-            <h2 className="text-lg font-extrabold">{area}</h2>
-            <ul className="grid gap-2 sm:grid-cols-2">
+          <section key={area} aria-label={area} className="flex flex-col gap-2">
+            <SectionTitle>{area}</SectionTitle>
+            <div className="divide-y divide-slate-100 overflow-hidden rounded-[20px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
               {hubs
                 .filter((h) => h.area === area)
                 .map((h) => (
-                  <li key={h.slug}>
-                    <Link
-                      href={`/ic/${h.slug}/`}
-                      className="flex items-center justify-between rounded-xl border bg-card px-4 py-3 text-sm hover:border-primary/40"
-                    >
-                      <span className="font-bold">{h.name}IC</span>
-                      <span className="text-muted-foreground">{h.route_name}</span>
-                    </Link>
-                  </li>
+                  <ListRow
+                    key={h.slug}
+                    href={`/ic/${h.slug}/`}
+                    title={`${h.name}IC`}
+                    sub={h.route_name}
+                  />
                 ))}
-            </ul>
+            </div>
           </section>
         ))}
       </main>
+      <SiteFooter />
     </div>
   )
 }
