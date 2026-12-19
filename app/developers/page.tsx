@@ -12,12 +12,12 @@ export const metadata: Metadata = {
 
 const PLANS = [
   {
-    name: "Starter",
-    price: "月額480円",
-    quota: "30,000回/月",
-    rate: "120回/分",
+    name: "Free",
+    price: "無料",
+    quota: "5,000回/月",
+    rate: "60回/分",
     overage: "上限で停止（超過課金なし）",
-    note: "個人開発・小規模サービス向け。",
+    note: "動作確認・個人開発向け。商用利用は不可の予定です。",
   },
   {
     name: "Standard",
@@ -123,9 +123,6 @@ export default function DevelopersPage() {
           <h2 className="border-l-4 border-primary pl-2.5 text-lg font-extrabold text-[#0f2a52]">
             料金プラン（案）
           </h2>
-          <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-[13px] text-emerald-900">
-            無料トライアル：月500回まで・10回/分（動作確認用、商用利用は不可の予定です）
-          </p>
           <div className="grid gap-3 sm:grid-cols-3">
             {PLANS.map((p) => (
               <div
