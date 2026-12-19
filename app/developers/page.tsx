@@ -167,6 +167,15 @@ export default function DevelopersPage() {
             </Link>
             をご覧ください。利用量や用途が決まっている場合は、先行相談のメールでお知らせください。
           </p>
+          <p>
+            <Link href="/legal/terms/" className="font-bold text-primary hover:underline">
+              利用規約
+            </Link>
+            {" ／ "}
+            <Link href="/legal/tokushoho/" className="font-bold text-primary hover:underline">
+              特定商取引法に基づく表記
+            </Link>
+          </p>
         </section>
       </main>
       <SiteFooter />

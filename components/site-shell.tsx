@@ -142,6 +142,16 @@ export function SiteFooter() {
                 プライバシーポリシー
               </Link>
             </li>
+            <li>
+              <Link href="/legal/terms/" className="hover:text-white hover:underline">
+                高速料金API 利用規約
+              </Link>
+            </li>
+            <li>
+              <Link href="/legal/tokushoho/" className="hover:text-white hover:underline">
+                特定商取引法に基づく表記
+              </Link>
+            </li>
           </ul>
         </nav>
       </div>
