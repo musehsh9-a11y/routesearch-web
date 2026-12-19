@@ -75,7 +75,9 @@ type FareResponse = {
   passed: { node_id: string; name: string }[]
   data_version: string
 }
-type Place = { node: NodeItem } | null
+type Place = { node: NodeItem; placeName?: string } | null
+type GeoPlace = { name: string; display: string; lat: number; lon: number }
+type NearestCandidate = { node: NodeItem; distanceKm: number }
 type HistoryItem = {
   from: NodeItem
   via: NodeItem | null
@@ -139,6 +141,52 @@ function departureIso(value: string) {
   return new Date(`${value}:00+09:00`).toISOString()
 }
 
+// ---------- 最寄りIC ----------
+let icNodesPromise: Promise<NodeItem[]> | null = null
+function loadIcNodes(): Promise<NodeItem[]> {
+  if (!icNodesPromise) {
+    icNodesPromise = fetch("/ic-nodes.json")
+      .then((r) => r.json())
+      .then((rows: [string, string, string, string, number, number][]) =>
+        rows.map(([node_id, name, route_name, kind, lat, lon]) => ({
+          node_id,
+          name,
+          route: "",
+          route_name,
+          company: "",
+          kind,
+          lat,
+          lon,
+        })),
+      )
+      .catch(() => [])
+  }
+  return icNodesPromise
+}
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number) {
+  const rad = Math.PI / 180
+  const dLat = (lat2 - lat1) * rad
+  const dLon = (lon2 - lon1) * rad
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+async function nearestIcs(place: GeoPlace): Promise<NearestCandidate[]> {
+  const nodes = await loadIcNodes()
+  return nodes
+    .filter((n) => n.lat != null && n.lon != null)
+    .map((node) => ({
+      node,
+      distanceKm: haversineKm(place.lat, place.lon, node.lat!, node.lon!),
+    }))
+    .sort((a, b) => a.distanceKm - b.distanceKm)
+    .slice(0, 5)
+}
+
+// Nominatimは1秒1回まで。全ピッカー共通で間隔を空ける。
+let lastGeocodeAt = 0
+
 // ---------- IC picker ----------
 function IcPicker({
   label,
@@ -156,18 +204,32 @@ function IcPicker({
   const [text, setText] = useState("")
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<NodeItem[]>([])
-  const [loading, setLoading] = useState(false)
+  const [places, setPlaces] = useState<GeoPlace[]>([])
+  const [nearest, setNearest] = useState<{
+    place: GeoPlace
+    candidates: NearestCandidate[]
+  } | null>(null)
+  const [loadingIc, setLoadingIc] = useState(false)
+  const [loadingPlace, setLoadingPlace] = useState(false)
+  const [loadingNearest, setLoadingNearest] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const placeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const seq = useRef(0)
+  const placeSeq = useRef(0)
 
   const search = useCallback((q: string) => {
     if (timer.current) clearTimeout(timer.current)
+    if (placeTimer.current) clearTimeout(placeTimer.current)
+    setNearest(null)
     if (!q.trim()) {
       setItems([])
-      setLoading(false)
+      setPlaces([])
+      setLoadingIc(false)
+      setLoadingPlace(false)
       return
     }
-    setLoading(true)
+    // IC名検索（高速）
+    setLoadingIc(true)
     timer.current = setTimeout(async () => {
       const my = ++seq.current
       try {
@@ -183,14 +245,51 @@ function IcPicker({
           seen.add(key)
           return true
         })
-        setItems(list.slice(0, 12))
+        setItems(list.slice(0, 8))
       } catch {
         if (my === seq.current) setItems([])
       } finally {
-        if (my === seq.current) setLoading(false)
+        if (my === seq.current) setLoadingIc(false)
       }
     }, 200)
+    // 地名検索（Nominatim、1秒1回までなので長めに待つ）
+    if (q.trim().length >= 2) {
+      setLoadingPlace(true)
+      placeTimer.current = setTimeout(async () => {
+        const my = ++placeSeq.current
+        const wait = lastGeocodeAt + 1100 - Date.now()
+        if (wait > 0) await new Promise((r) => setTimeout(r, wait))
+        if (my !== placeSeq.current) return
+        lastGeocodeAt = Date.now()
+        try {
+          const res = await fetch(`/api/geocode?q=${encodeURIComponent(q.trim())}`)
+          const data = (await res.json()) as { places?: GeoPlace[] }
+          if (my !== placeSeq.current) return
+          setPlaces(data.places ?? [])
+        } catch {
+          if (my === placeSeq.current) setPlaces([])
+        } finally {
+          if (my === placeSeq.current) setLoadingPlace(false)
+        }
+      }, 1100)
+    } else {
+      setPlaces([])
+      setLoadingPlace(false)
+    }
   }, [])
+
+  async function pickPlace(place: GeoPlace) {
+    setLoadingNearest(true)
+    try {
+      const candidates = await nearestIcs(place)
+      setNearest({ place, candidates })
+    } finally {
+      setLoadingNearest(false)
+    }
+  }
+
+  const loading = loadingIc || loadingPlace || loadingNearest
+  const empty = !loading && items.length === 0 && places.length === 0 && !nearest
 
   return (
     <div className="relative">
@@ -201,9 +300,13 @@ function IcPicker({
           {value ? (
             <div className="flex items-center gap-2">
               <div className="min-w-0 flex-1 py-1">
-                <div className="truncate text-lg font-bold leading-tight">{value.node.name}</div>
+                <div className="truncate text-lg font-bold leading-tight">
+                  {value.placeName ?? value.node.name}
+                </div>
                 <div className="truncate text-xs text-muted-foreground">
-                  {value.node.route_name}（{KIND_LABEL[value.node.kind] ?? value.node.kind}）
+                  {value.placeName
+                    ? `最寄りIC：${value.node.name}（${value.node.route_name}）`
+                    : `${value.node.route_name}（${KIND_LABEL[value.node.kind] ?? value.node.kind}）`}
                 </div>
               </div>
               <Button
@@ -238,39 +341,115 @@ function IcPicker({
       </div>
       {open && !value && text.trim() && (
         <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg">
-          {loading ? (
-            <div className="flex items-center gap-2 px-4 py-3 text-sm text-muted-foreground">
-              <Loader2 className="animate-spin" /> 検索中…
-            </div>
-          ) : items.length === 0 ? (
+          {nearest ? (
+            <>
+              <div className="border-b px-4 py-2.5 text-xs font-bold text-muted-foreground">
+                「{nearest.place.name}」の最寄りIC
+              </div>
+              {nearest.candidates.length === 0 ? (
+                <div className="px-4 py-3 text-sm text-muted-foreground">
+                  近くにICが見つかりませんでした。
+                </div>
+              ) : (
+                <ul className="max-h-72 overflow-y-auto py-1">
+                  {nearest.candidates.map(({ node: n, distanceKm }) => (
+                    <li key={n.node_id}>
+                      <button
+                        type="button"
+                        className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-accent"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          onChange({ node: n, placeName: nearest.place.name })
+                          setOpen(false)
+                        }}
+                      >
+                        <MapPin className="shrink-0 text-primary" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">{n.name}</span>
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {n.route_name}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-xs text-muted-foreground">
+                          約{distanceKm.toFixed(1)}km
+                        </span>
+                        <Badge variant="secondary">{KIND_LABEL[n.kind] ?? n.kind}</Badge>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          ) : empty ? (
             <div className="px-4 py-3 text-sm text-muted-foreground">
-              見つかりませんでした。IC名でお試しください。
+              見つかりませんでした。地名やIC名でお試しください。
             </div>
           ) : (
-            <ul className="max-h-72 overflow-y-auto py-1">
-              {items.map((n) => (
-                <li key={n.node_id}>
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-accent"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => {
-                      onChange({ node: n })
-                      setOpen(false)
-                    }}
-                  >
-                    <MapPin className="shrink-0 text-primary" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{n.name}</span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {n.route_name}
-                      </span>
-                    </span>
-                    <Badge variant="secondary">{KIND_LABEL[n.kind] ?? n.kind}</Badge>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <div className="max-h-80 overflow-y-auto py-1">
+              {places.length > 0 && (
+                <>
+                  <div className="px-4 pb-1 pt-2 text-xs font-bold text-muted-foreground">
+                    地名・施設
+                  </div>
+                  <ul>
+                    {places.map((pl, i) => (
+                      <li key={`${pl.name}-${i}`}>
+                        <button
+                          type="button"
+                          className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-accent"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => pickPlace(pl)}
+                        >
+                          <MapPin className="shrink-0 text-rose-500" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium">{pl.name}</span>
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {pl.display}
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {items.length > 0 && (
+                <>
+                  <div className="px-4 pb-1 pt-2 text-xs font-bold text-muted-foreground">
+                    IC
+                  </div>
+                  <ul>
+                    {items.map((n) => (
+                      <li key={n.node_id}>
+                        <button
+                          type="button"
+                          className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-accent"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => {
+                            onChange({ node: n })
+                            setOpen(false)
+                          }}
+                        >
+                          <MapPin className="shrink-0 text-primary" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium">{n.name}</span>
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {n.route_name}
+                            </span>
+                          </span>
+                          <Badge variant="secondary">{KIND_LABEL[n.kind] ?? n.kind}</Badge>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {loading && (
+                <div className="flex items-center gap-2 px-4 py-3 text-sm text-muted-foreground">
+                  <Loader2 className="animate-spin" /> 検索中…
+                </div>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -427,7 +606,7 @@ export default function Calculator() {
 
   async function share() {
     if (!result || !from || !to) return
-    const text = `${from.node.name} → ${showVia && via ? `${via.node.name} → ` : ""}${to.node.name}\n高速料金（${tab === "normal" ? "通常" : "ETC"}）：${yen(toll)}\nガソリン代：${yen(gasoline)}\n合計：${yen(total)}\n距離：${kmText(result.distance_km)}`
+    const text = `${from.placeName ?? from.node.name} → ${showVia && via ? `${via.placeName ?? via.node.name} → ` : ""}${to.placeName ?? to.node.name}\n高速料金（${tab === "normal" ? "通常" : "ETC"}）：${yen(toll)}\nガソリン代：${yen(gasoline)}\n合計：${yen(total)}\n距離：${kmText(result.distance_km)}`
     try {
       if (navigator.share) await navigator.share({ title: "高速料金計算", text })
       else await navigator.clipboard.writeText(text)
@@ -444,16 +623,16 @@ export default function Calculator() {
             高速料金を検索
           </CardTitle>
           <CardDescription>
-            IC名を入力して候補から選んでください。ETC・通常・割引料金をまとめて表示します。
+            地名・施設名・IC名を入力して候補から選んでください。ETC・通常・割引料金をまとめて表示します。
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5 pt-5">
           <div className="relative flex flex-col gap-4">
-            <IcPicker label="出発IC" dotClass="bg-primary" value={from} onChange={setFrom} placeholder="例：前橋、東京、名古屋" />
+            <IcPicker label="出発地" dotClass="bg-primary" value={from} onChange={setFrom} placeholder="地名・施設名・IC名（例：なんば、前橋）" />
             {showVia ? (
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
-                  <IcPicker label="経由IC" dotClass="bg-amber-500" value={via} onChange={setVia} placeholder="経由するIC名" />
+                  <IcPicker label="経由地" dotClass="bg-amber-500" value={via} onChange={setVia} placeholder="経由する地名・IC名" />
                 </div>
                 <Button
                   type="button"
@@ -480,7 +659,7 @@ export default function Calculator() {
                 <Plus data-icon="inline-start" /> 経由地を追加
               </Button>
             )}
-            <IcPicker label="到着IC" dotClass="bg-rose-500" value={to} onChange={setTo} placeholder="例：練馬・大泉、京都南" />
+            <IcPicker label="到着地" dotClass="bg-rose-500" value={to} onChange={setTo} placeholder="地名・施設名・IC名（例：東京駅、京都南）" />
             <Button
               type="button"
               variant="outline"
@@ -596,7 +775,7 @@ export default function Calculator() {
           </Button>
           {!ready && (
             <p className="text-center text-xs text-muted-foreground">
-              出発ICと到着ICを選ぶと計算できます
+              出発地と到着地を選ぶと計算できます
             </p>
           )}
         </CardContent>
@@ -712,7 +891,7 @@ export default function Calculator() {
                   <span className="size-3 shrink-0 rounded-full bg-primary ring-4 ring-primary/10" />
                   <div className="min-w-0">
                     <div className="text-xs text-muted-foreground">出発</div>
-                    <div className="truncate font-bold">{from?.node.name}</div>
+                    <div className="truncate font-bold">{from?.placeName ?? from?.node.name}</div>
                   </div>
                 </div>
                 {showVia && via && (
@@ -721,7 +900,7 @@ export default function Calculator() {
                     <span className="size-2.5 shrink-0 rounded-full bg-amber-500" />
                     <div className="min-w-0">
                       <div className="text-xs text-muted-foreground">経由</div>
-                      <div className="truncate font-bold">{via.node.name}</div>
+                      <div className="truncate font-bold">{via.placeName ?? via.node.name}</div>
                     </div>
                   </div>
                 )}
@@ -729,7 +908,7 @@ export default function Calculator() {
                   <span className="size-3 shrink-0 rounded-full bg-rose-500 ring-4 ring-rose-500/10" />
                   <div className="min-w-0">
                     <div className="text-xs text-muted-foreground">到着</div>
-                    <div className="truncate font-bold">{to?.node.name}</div>
+                    <div className="truncate font-bold">{to?.placeName ?? to?.node.name}</div>
                   </div>
                 </div>
               </div>

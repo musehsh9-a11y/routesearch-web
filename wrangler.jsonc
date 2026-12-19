@@ -1,1 +1,16 @@
-{"assets":{"binding":"ASSETS","directory":"./out","not_found_handling":"404-page"},"compatibility_date":"2026-11-24","main":"worker/index.js","name":"routesearch-web"}
+{
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "./out",
+    "not_found_handling": "404-page"
+  },
+  "compatibility_date": "2026-11-24",
+  "main": "worker/index.js",
+  "name": "routesearch-web",
+  "services": [
+    {
+      "binding": "GATEWAY",
+      "service": "routesearch-gateway"
+    }
+  ]
+}
