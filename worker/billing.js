@@ -396,7 +396,7 @@ export async function handleCheckout(request, env, url) {
     env, "POST", "/v1/checkout/sessions", params, `checkout-${user.id}-${plan}-${crypto.randomUUID()}`,
   )
   if (!ok || !data?.url) {
-    console.log("checkout session failed", data?.error?.code ?? "unknown")
+    console.log("checkout session failed", JSON.stringify(data?.error ?? {}))
     return jsonError(502, "stripe_error", "決済ページの作成に失敗しました")
   }
   return Response.json({ url: data.url })
