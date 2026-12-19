@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 export default function IcIndexPage() {
   const areas = [...new Set(hubs.map((h) => h.area))]
   return (
-    <div className="min-h-svh bg-gradient-to-b from-primary/[0.07] via-background to-background">
+    <div className="min-h-svh bg-background">
       <header className="border-b bg-background/80 backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
           <Link href="/" className="flex items-center gap-3">

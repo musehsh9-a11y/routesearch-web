@@ -110,7 +110,7 @@ export default async function PairPage({
     .slice(0, 12)
 
   return (
-    <div className="min-h-svh bg-gradient-to-b from-primary/[0.07] via-background to-background">
+    <div className="min-h-svh bg-background">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
