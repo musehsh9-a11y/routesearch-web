@@ -1,0 +1,42 @@
+name: Billing setup (D1)
+on:
+  workflow_dispatch:
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Create D1 database if missing
+        run: |
+          npm i -g wrangler@4
+          wrangler d1 list --json > /tmp/d1.json || true
+          cat /tmp/d1.json
+          if ! grep -q routesearch-billing /tmp/d1.json; then
+            wrangler d1 create routesearch-billing
+          fi
+          wrangler d1 list --json > /tmp/d1.json
+          python3 - <<'PY'
+          import json
+          dbs=json.load(open('/tmp/d1.json'))
+          for d in dbs:
+              if d.get('name')=='routesearch-billing':
+                  print('D1_ID='+d['uuid'])
+                  open('/tmp/d1_id.txt','w').write(d['uuid'])
+          PY
+          echo "## D1 database_id" >> $GITHUB_STEP_SUMMARY
+          cat /tmp/d1_id.txt >> $GITHUB_STEP_SUMMARY
+      - name: Apply migration
+        run: wrangler d1 execute routesearch-billing --remote --file migrations/0001_billing.sql
+      - name: Set SESSION_SECRET if missing
+        run: |
+          if wrangler secret list --name routesearch-web 2>/dev/null | grep -q SESSION_SECRET; then
+            echo "SESSION_SECRET already set"
+          else
+            openssl rand -hex 32 | wrangler secret put SESSION_SECRET --name routesearch-web
+          fi
