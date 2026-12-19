@@ -64,7 +64,7 @@ export function AppBanner() {
           />
         </div>
         <div className="min-w-0 flex-1 self-center pb-6">
-          <h2 className="text-2xl font-extrabold leading-snug tracking-tight sm:text-4xl">
+          <h2 className="text-[clamp(1rem,5.4vw,1.375rem)] font-extrabold leading-snug tracking-tight sm:text-3xl">
             高速料金、
             <br />
             アプリでかんたんに。
