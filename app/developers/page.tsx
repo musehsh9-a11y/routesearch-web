@@ -115,7 +115,7 @@ export default function DevelopersPage() {
           </div>
           <p className="text-xs text-slate-500">
             対象はNEXCO各社・首都高速・阪神高速・本州四国連絡高速道路など。
-            地方の有料道路は対象外です。料金は各道路事業者が公表する料金データをもとに算出した目安で、
+            料金は各道路事業者が公表する料金データをもとに算出した目安で、
             実際の料金と異なる場合があります。
           </p>
         </section>
