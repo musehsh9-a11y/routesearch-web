@@ -111,17 +111,8 @@ export default function Page() {
       <SiteHeader />
 
       <main className="mx-auto flex max-w-[680px] flex-col gap-8 px-4 pb-8 pt-5">
-        {/* アプリ画面：タイトル＋計算機が主役 */}
+        {/* アプリ画面：計算機が主役 */}
         <section className="flex flex-col gap-3">
-          <div className="px-1">
-            <h1 className="text-[26px] font-extrabold leading-tight tracking-tight text-slate-900">
-              高速料金を、かんたん計算。
-            </h1>
-            <p className="mt-1 text-sm leading-relaxed text-slate-500">
-              地名・施設名・IC名で検索するだけ。ETC・通常・深夜割引・休日割引、
-              ガソリン代と割り勘までまとめて分かります。
-            </p>
-          </div>
           <Calculator />
         </section>
 
