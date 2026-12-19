@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 const PLANS = [
   {
     name: "Starter",
-    price: "月額980円",
+    price: "月額480円",
     quota: "3,000回/月",
     rate: "60回/分",
     overage: "上限で停止（超過課金なし）",
@@ -21,7 +21,7 @@ const PLANS = [
   },
   {
     name: "Standard",
-    price: "月額4,980円",
+    price: "月額1,980円",
     quota: "15,000回/月",
     rate: "120回/分",
     overage: "上限で停止（超過課金なし）",
@@ -29,10 +29,10 @@ const PLANS = [
   },
   {
     name: "Pro",
-    price: "月額14,800円",
+    price: "月額4,980円",
     quota: "60,000回/月",
     rate: "300回/分",
-    overage: "超過分 0.2円/回（任意設定）",
+    overage: "超過分 0.1円/回（任意設定）",
     note: "大量リクエスト・IP制限などの相談可。",
   },
 ]
