@@ -1,0 +1,13 @@
+name: cf-diag-temp
+on: workflow_dispatch
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - run: |
+          echo "verify:"; curl -s -o /tmp/v.json -w "%{http_code}\n" -H "Authorization: Bearer $CF_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify; cat /tmp/v.json; echo
+          echo "scripts list:"; curl -s -o /tmp/s.json -w "%{http_code}\n" -H "Authorization: Bearer $CF_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/workers/scripts"; python3 -c "import json;d=json.load(open('/tmp/s.json'));print(d.get('success'),d.get('errors'));print([r.get('id') for r in d.get('result') or []])"
+          echo "assets session probe:"; curl -s -o /tmp/a.json -w "%{http_code}\n" -X POST -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" -d '{"manifest":{}}' "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/workers/scripts/routesearch-web/assets-upload-session"; cat /tmp/a.json; echo
