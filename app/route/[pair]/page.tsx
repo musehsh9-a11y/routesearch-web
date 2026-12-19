@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight } from "lucide-react"
 
 import { SITE_URL } from "@/app/layout"
 import { Button } from "@/components/ui/button"
-import { ListRow, SectionTitle, SiteFooter, SiteHeader } from "@/components/site-shell"
+import { SectionTitle, SiteFooter, SiteHeader } from "@/components/site-shell"
 import {
   gasolineYen,
   hubBySlug,
@@ -110,224 +110,209 @@ export default async function PairPage({
     .slice(0, 12)
 
   return (
-    <div className="min-h-svh bg-[#f2f2f7]">
+    <div className="min-h-svh bg-[#f7f8fa]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <SiteHeader />
 
-      <main className="mx-auto flex max-w-[680px] flex-col gap-3 px-4 pb-8 pt-5">
-        <nav aria-label="パンくず" className="flex flex-wrap items-center gap-1 px-1 text-xs text-slate-500">
-          <Link href="/" className="hover:text-primary">高速料金計算</Link>
-          <ChevronRight className="size-3.5" />
-          <Link href={`/ic/${from.slug}/`} className="hover:text-primary">{from.name}IC</Link>
-          <ChevronRight className="size-3.5" />
-          <span aria-current="page">{from.name}ICから{to.name}IC</span>
-        </nav>
-
-        <div className="px-1 pt-1">
-          <h1 className="text-[26px] font-extrabold leading-tight tracking-tight text-slate-900">
+      <main className="mx-auto flex max-w-5xl flex-col gap-8 px-4 pb-12 pt-5">
+        <div>
+          <nav aria-label="パンくず" className="flex flex-wrap items-center gap-1 text-xs text-slate-500">
+            <Link href="/" className="hover:text-primary hover:underline">高速料金計算</Link>
+            <ChevronRight className="size-3.5" />
+            <Link href={`/ic/${from.slug}/`} className="hover:text-primary hover:underline">{from.name}IC</Link>
+            <ChevronRight className="size-3.5" />
+            <span aria-current="page">{from.name}ICから{to.name}IC</span>
+          </nav>
+          <h1 className="mt-3 border-l-4 border-primary pl-2.5 text-xl font-extrabold leading-snug text-[#0f2a52] sm:text-2xl">
             {from.name}ICから{to.name}ICの高速料金
           </h1>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
+          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
             {from.name}IC（{from.route_name}）から{to.name}IC（{to.route_name}）まで、
-            普通車の高速料金は<strong className="text-slate-800">ETC {yen(data.fares.etc)}</strong>、
-            通常料金は<strong className="text-slate-800">{yen(data.fares.normal)}</strong>です。
+            普通車の高速料金は<strong className="text-slate-900">ETC {yen(data.fares.etc)}</strong>、
+            通常料金は<strong className="text-slate-900">{yen(data.fares.normal)}</strong>です。
             距離は{kmText(data.distance_km)}、所要時間は{timeText(data.distance_km)}が目安です。
           </p>
         </div>
 
-        {/* 料金タブ風サマリー（アプリのResult画面） */}
-        <section aria-label="料金サマリー" className="pt-1">
-          <div className="grid grid-cols-3 border-b border-slate-200">
+        {/* 料金サマリー（表形式） */}
+        <section aria-label="料金サマリー" className="overflow-hidden rounded-md border border-slate-200 bg-white">
+          <h2 className="bg-[#0f2a52] px-4 py-2.5 text-sm font-bold text-white">
+            {from.name}IC → {to.name}IC（普通車）
+          </h2>
+          <div className="grid grid-cols-3 divide-x divide-slate-200">
             {[
               { label: "ETC", amount: data.fares.etc, active: true },
               { label: "ETC2.0", amount: data.fares.etc, active: false },
-              { label: "通常", amount: data.fares.normal, active: false },
+              { label: "通常（現金・カード）", amount: data.fares.normal, active: false },
             ].map((t) => (
               <div
                 key={t.label}
-                className={`relative flex flex-col items-center gap-0.5 px-1 pb-2.5 pt-1 ${t.active ? "text-slate-900" : "text-slate-500"}`}
+                className={`px-3 py-3.5 text-center ${t.active ? "bg-blue-50 shadow-[inset_0_-3px_0_0_var(--primary)]" : ""}`}
               >
-                <span className="text-[13px] font-semibold">{t.label}</span>
-                <span className="text-[15px] font-bold tabular-nums">{yen(t.amount)}</span>
-                {t.active && (
-                  <span
-                    aria-hidden
-                    className="absolute inset-x-0 -bottom-px h-[3px] rounded-full bg-gradient-to-r from-violet-500 to-cyan-400"
-                  />
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section
-          aria-label="区間"
-          className="relative rounded-[20px] bg-white px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.05)]"
-        >
-          <span
-            aria-hidden
-            className="absolute bottom-9 left-[25px] top-9 border-l-2 border-dotted border-slate-300"
-          />
-          <div className="relative flex flex-col gap-3">
-            {[
-              { label: "From", name: from.name, route: from.route_name },
-              { label: "To", name: to.name, route: to.route_name },
-            ].map((row) => (
-              <div key={row.label} className="flex items-start gap-3.5">
-                <span className="mt-[7px] flex w-3 shrink-0 justify-center">
-                  <span className="size-2.5 rounded-full bg-slate-400" />
-                </span>
-                <div className="min-w-0">
-                  <div className="text-[11px] font-semibold tracking-wide text-slate-500">
-                    {row.label}
-                  </div>
-                  <div className="truncate text-lg font-bold leading-snug tracking-tight text-slate-800">
-                    {row.name}
-                  </div>
-                  <div className="truncate text-xs text-slate-500">{row.route}</div>
+                <div className="text-xs font-bold text-slate-600">{t.label}</div>
+                <div className="mt-1 text-lg font-extrabold tabular-nums text-[#0f2a52] sm:text-xl">
+                  {yen(t.amount)}
                 </div>
               </div>
             ))}
           </div>
-        </section>
-
-        <div className="rounded-[16px] bg-[#232a3d] px-5 py-3.5 text-[15px] font-medium text-white">
-          所要時間 {timeText(data.distance_km)}・
-          {data.distance_km != null ? `${Math.round(data.distance_km)}km` : "—"}
-        </div>
-
-        <section
-          aria-label="合計金額"
-          className="rounded-[20px] bg-white px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.05)]"
-        >
-          <div className="text-[32px] font-extrabold leading-none tabular-nums tracking-tight text-slate-800">
-            {totalEtc != null ? totalEtc.toLocaleString("ja-JP") : "—"}
-          </div>
-          <div className="mt-1.5 text-xs font-medium text-slate-500">
-            合計金額（ETC＋ガソリン代・燃費15km/L・170円/L）
-          </div>
-        </section>
-
-        <section
-          aria-label="料金表"
-          className="rounded-[20px] bg-white px-5 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.05)]"
-        >
-          <h2 className="sr-only">料金表（普通車）</h2>
-          <dl className="divide-y divide-slate-100">
-            <div className="flex items-center gap-3 py-3.5">
-              <span aria-hidden className="size-3.5 shrink-0 rounded-[4px] bg-primary" />
-              <dt className="flex-1 text-[15px] font-medium text-slate-800">高速料金（ETC）</dt>
-              <dd className="text-[15px] font-bold tabular-nums text-slate-800">{yen(data.fares.etc)}</dd>
-            </div>
-            <div className="flex items-center gap-3 py-3.5">
-              <span aria-hidden className="size-3.5 shrink-0 rounded-[4px] bg-cyan-400" />
-              <dt className="flex-1 text-[15px] font-medium text-slate-800">
-                ガソリン代
-                <span className="block text-xs font-normal text-slate-500">
-                  {kmText(data.distance_km)} ÷ 15km/L × 170円/L
-                </span>
-              </dt>
-              <dd className="text-[15px] font-bold tabular-nums text-slate-800">{yen(gas)}</dd>
-            </div>
+          <dl className="grid grid-cols-2 divide-x divide-slate-100 border-t border-slate-200 text-center sm:grid-cols-4">
             {[
-              ["通常料金（現金・カード）", data.fares.normal],
-              ["深夜割引（0〜4時・30%OFF）", data.fares.midnight],
-              ["休日割引（土日祝・30%OFF）", data.fares.holiday],
+              ["距離", kmText(data.distance_km)],
+              ["所要時間（目安）", timeText(data.distance_km)],
+              ["ガソリン代（目安）", yen(gas)],
+              ["合計（ETC＋ガソリン代）", yen(totalEtc)],
             ].map(([label, value]) => (
-              <div key={label as string} className="flex items-center gap-3 py-3">
-                <span aria-hidden className="size-3.5 shrink-0" />
-                <dt className="flex-1 text-sm text-slate-500">{label}</dt>
-                <dd className="text-sm tabular-nums text-slate-600">{yen(value as number | null)}</dd>
+              <div key={label} className="px-3 py-3">
+                <dt className="text-[11px] font-bold text-slate-500">{label}</dt>
+                <dd className="mt-0.5 font-extrabold tabular-nums text-slate-900">{value}</dd>
               </div>
             ))}
           </dl>
         </section>
 
-        <Button
-          render={<Link href="/" />}
-          className="h-[52px] w-full rounded-full text-[17px] font-bold shadow-none"
-        >
-          条件を変えて計算する
-        </Button>
-
-        {data.breakdown && data.breakdown.length > 0 && (
-          <section aria-label="経路の内訳" className="flex flex-col gap-2 pt-3">
-            <SectionTitle>経路の内訳</SectionTitle>
-            <div className="rounded-[20px] bg-white px-5 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
-              <ul className="divide-y divide-slate-100">
-                {data.breakdown.map((b, i) => (
-                  <li key={i} className="flex items-center justify-between gap-3 py-3 text-sm">
-                    <span className="font-medium text-slate-700">{b.route_name}</span>
-                    <span className="tabular-nums text-slate-500">{b.km.toFixed(1)} km</span>
-                  </li>
+        <div className="grid items-start gap-8 lg:grid-cols-2">
+          <section aria-label="料金表" className="overflow-x-auto rounded-md border border-slate-200 bg-white">
+            <h2 className="bg-[#0f2a52] px-4 py-2.5 text-sm font-bold text-white">料金表（普通車）</h2>
+            <table className="w-full border-collapse text-sm">
+              <tbody>
+                {[
+                  ["高速料金（ETC）", yen(data.fares.etc), true],
+                  ["通常料金（現金・カード）", yen(data.fares.normal), false],
+                  ["深夜割引（0〜4時・30%OFF）", yen(data.fares.midnight), false],
+                  ["休日割引（土日祝・30%OFF）", yen(data.fares.holiday), false],
+                  [`ガソリン代（${kmText(data.distance_km)} ÷ 15km/L × 170円/L）`, yen(gas), false],
+                  ["合計（ETC＋ガソリン代）", yen(totalEtc), true],
+                ].map(([label, value, strong]) => (
+                  <tr key={label as string} className="border-b border-slate-100 last:border-b-0">
+                    <th scope="row" className="bg-slate-50 px-4 py-2.5 text-left font-medium text-slate-700">
+                      {label}
+                    </th>
+                    <td
+                      className={`px-4 py-2.5 text-right tabular-nums ${
+                        strong ? "font-extrabold text-slate-900" : "text-slate-700"
+                      }`}
+                    >
+                      {value}
+                    </td>
+                  </tr>
                 ))}
-              </ul>
-              {data.passed && data.passed.length > 2 && (
-                <p className="border-t border-slate-100 py-3.5 text-sm leading-relaxed text-slate-500">
-                  {data.passed.join(" → ")}
+              </tbody>
+            </table>
+            <div className="border-t border-slate-200 px-4 py-3">
+              <Button render={<Link href="/" />} className="h-11 w-full rounded-md font-bold">
+                条件を変えて計算する
+              </Button>
+            </div>
+          </section>
+
+          {data.breakdown && data.breakdown.length > 0 && (
+            <section aria-label="経路の内訳" className="flex flex-col gap-3">
+              <SectionTitle>経路の内訳</SectionTitle>
+              <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
+                <table className="w-full border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs text-slate-500">
+                      <th scope="col" className="px-4 py-2 font-bold">道路名</th>
+                      <th scope="col" className="px-4 py-2 text-right font-bold">距離</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.breakdown.map((b, i) => (
+                      <tr key={i} className="border-b border-slate-100 last:border-b-0">
+                        <td className="px-4 py-2.5 font-medium text-slate-700">{b.route_name}</td>
+                        <td className="px-4 py-2.5 text-right tabular-nums text-slate-600">
+                          {b.km.toFixed(1)} km
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {data.passed && data.passed.length > 2 && (
+                  <p className="border-t border-slate-100 px-4 py-3 text-sm leading-relaxed text-slate-600">
+                    {data.passed.join(" → ")}
+                  </p>
+                )}
+              </div>
+              {reverse && (
+                <p className="text-sm text-slate-600">
+                  逆方向：
+                  <Link
+                    href={`/route/${pairSlug(to.slug, from.slug)}/`}
+                    className="font-bold text-primary hover:underline"
+                  >
+                    {to.name}ICから{from.name}IC（ETC {yen(reverse.fares.etc)}）
+                  </Link>
                 </p>
               )}
-            </div>
-            {reverse && (
-              <p className="px-1 pt-1 text-sm text-slate-500">
-                逆方向：
-                <Link
-                  href={`/route/${pairSlug(to.slug, from.slug)}/`}
-                  className="font-bold text-primary hover:opacity-70"
-                >
-                  {to.name}ICから{from.name}IC（ETC {yen(reverse.fares.etc)}）
-                </Link>
-              </p>
-            )}
-          </section>
-        )}
+            </section>
+          )}
+        </div>
 
-        <section aria-label="よくある質問" className="flex flex-col gap-2 pt-3">
+        <section aria-label="よくある質問" className="flex flex-col gap-3">
           <SectionTitle>よくある質問</SectionTitle>
-          <div className="divide-y divide-slate-100 overflow-hidden rounded-[20px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
+          <div className="divide-y divide-slate-200 overflow-hidden rounded-md border border-slate-200 bg-white">
             {faqs.map((f) => (
-              <details key={f.q} className="group px-5 py-4">
+              <details key={f.q} className="group px-4 py-3.5">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-bold text-slate-800 [&::-webkit-details-marker]:hidden">
                   {f.q}
                   <ChevronDown className="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
                 </summary>
-                <p className="mt-2 text-sm leading-relaxed text-slate-500">{f.a}</p>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">{f.a}</p>
               </details>
             ))}
           </div>
         </section>
 
-        <section aria-label="他の区間" className="flex flex-col gap-2 pt-3">
+        <section aria-label="他の区間" className="flex flex-col gap-3">
           <SectionTitle>{from.name}ICから他のICへの料金</SectionTitle>
-          <div className="divide-y divide-slate-100 overflow-hidden rounded-[20px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
-            {others.map((h) => {
-              const p = pairs[pairKey(from.slug, h.slug)]
-              return (
-                <ListRow
-                  key={h.slug}
-                  href={`/route/${pairSlug(from.slug, h.slug)}/`}
-                  title={`${from.name}IC → ${h.name}IC`}
-                  sub={h.route_name}
-                  value={`ETC ${yen(p?.fares.etc)}`}
-                />
-              )
-            })}
+          <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs text-slate-500">
+                  <th scope="col" className="px-4 py-2.5 font-bold">区間</th>
+                  <th scope="col" className="px-4 py-2.5 font-bold">道路</th>
+                  <th scope="col" className="px-4 py-2.5 text-right font-bold">ETC料金</th>
+                </tr>
+              </thead>
+              <tbody>
+                {others.map((h) => {
+                  const p = pairs[pairKey(from.slug, h.slug)]
+                  return (
+                    <tr key={h.slug} className="border-b border-slate-100 last:border-b-0 hover:bg-blue-50/60">
+                      <td className="px-4 py-2.5">
+                        <Link
+                          href={`/route/${pairSlug(from.slug, h.slug)}/`}
+                          className="font-bold text-primary hover:underline"
+                        >
+                          {from.name}IC → {h.name}IC
+                        </Link>
+                      </td>
+                      <td className="px-4 py-2.5 text-slate-600">{h.route_name}</td>
+                      <td className="px-4 py-2.5 text-right font-bold tabular-nums text-slate-900">
+                        {yen(p?.fares.etc)}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
           </div>
-          <p className="px-1 pt-1 text-sm">
-            <Link href={`/ic/${from.slug}/`} className="font-bold text-primary hover:opacity-70">
+          <p className="text-sm">
+            <Link href={`/ic/${from.slug}/`} className="font-bold text-primary hover:underline">
               {from.name}ICの料金一覧を見る
             </Link>
             {" ／ "}
-            <Link href="/ic/" className="font-bold text-primary hover:opacity-70">
+            <Link href="/ic/" className="font-bold text-primary hover:underline">
               IC一覧
             </Link>
           </p>
         </section>
 
-        <p className="px-1 pt-2 text-xs leading-relaxed text-slate-500">
+        <p className="text-xs leading-relaxed text-slate-500">
           ※料金は普通車の目安です。実際の料金は走行経路や割引の適用条件によって変わる場合があります。
           正確な情報は各道路事業者の公式サイトをご確認ください。
           {hubBySlug.get(from.slug)?.area && ""}

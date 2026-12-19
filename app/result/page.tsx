@@ -14,16 +14,16 @@ export const metadata: Metadata = {
 
 export default function Page() {
   return (
-    <div className="min-h-svh bg-[#f2f2f7]">
+    <div className="min-h-svh bg-[#f7f8fa]">
       <SiteHeader />
-      <main className="mx-auto max-w-[680px] px-4 pb-8 pt-5">
+      <main className="mx-auto max-w-5xl px-4 pb-12 pt-6">
         <Suspense
           fallback={
-            <div className="flex flex-col gap-3" aria-busy="true">
-              <Skeleton className="h-10 w-40 rounded-[20px] bg-white" />
-              <Skeleton className="h-14 rounded-[20px] bg-white" />
-              <Skeleton className="h-28 rounded-[20px] bg-white" />
-              <Skeleton className="h-24 rounded-[20px] bg-white" />
+            <div className="flex flex-col gap-4" aria-busy="true">
+              <Skeleton className="h-10 w-40 rounded-md" />
+              <Skeleton className="h-14 rounded-md" />
+              <Skeleton className="h-28 rounded-md" />
+              <Skeleton className="h-24 rounded-md" />
             </div>
           }
         >

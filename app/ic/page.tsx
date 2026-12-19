@@ -20,31 +20,28 @@ export const metadata: Metadata = {
 export default function IcIndexPage() {
   const areas = [...new Set(hubs.map((h) => h.area))]
   return (
-    <div className="min-h-svh bg-[#f2f2f7]">
+    <div className="min-h-svh bg-[#f7f8fa]">
       <SiteHeader />
-      <main className="mx-auto flex max-w-[680px] flex-col gap-6 px-4 pb-8 pt-5">
-        <div className="px-1">
-          <h1 className="text-[26px] font-extrabold leading-tight tracking-tight text-slate-900">
+      <main className="mx-auto flex max-w-5xl flex-col gap-8 px-4 pb-12 pt-5">
+        <div>
+          <h1 className="border-l-4 border-primary pl-2.5 text-xl font-extrabold leading-snug text-[#0f2a52] sm:text-2xl">
             IC一覧
           </h1>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
+          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
             全国の主要インターチェンジ（IC）ごとの高速料金一覧です。
             ICを選ぶと、主要ICへのETC料金・通常料金・距離・所要時間を確認できます。
           </p>
         </div>
         {areas.map((area) => (
-          <section key={area} aria-label={area} className="flex flex-col gap-2">
+          <section key={area} aria-label={area} className="flex flex-col gap-3">
             <SectionTitle>{area}</SectionTitle>
-            <div className="divide-y divide-slate-100 overflow-hidden rounded-[20px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
+            <div className="grid overflow-hidden rounded-md border border-slate-200 bg-white sm:grid-cols-2 lg:grid-cols-3">
               {hubs
                 .filter((h) => h.area === area)
                 .map((h) => (
-                  <ListRow
-                    key={h.slug}
-                    href={`/ic/${h.slug}/`}
-                    title={`${h.name}IC`}
-                    sub={h.route_name}
-                  />
+                  <div key={h.slug} className="border-b border-slate-100 lg:border-r">
+                    <ListRow href={`/ic/${h.slug}/`} title={`${h.name}IC`} sub={h.route_name} />
+                  </div>
                 ))}
             </div>
           </section>

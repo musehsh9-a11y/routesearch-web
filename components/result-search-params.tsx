@@ -52,8 +52,8 @@ export default function ResultSearchParams() {
 
   if (!from || !to) {
     return (
-      <div className="flex flex-col gap-3">
-        <div className="rounded-[20px] bg-white px-5 py-6 text-center shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
+      <div className="flex flex-col gap-4">
+        <div className="rounded-md border border-slate-200 bg-white px-5 py-6 text-center">
           <p className="text-[15px] font-bold text-slate-800">
             検索条件が見つかりませんでした
           </p>
@@ -63,7 +63,7 @@ export default function ResultSearchParams() {
         </div>
         <Link
           href="/"
-          className="flex h-[52px] w-full items-center justify-center rounded-full bg-primary text-[17px] font-bold text-primary-foreground transition-colors hover:bg-primary/80"
+          className="flex h-11 w-full items-center justify-center rounded-md bg-primary font-bold text-primary-foreground transition-colors hover:bg-primary/80 sm:w-auto sm:px-8"
         >
           入力に戻る
         </Link>

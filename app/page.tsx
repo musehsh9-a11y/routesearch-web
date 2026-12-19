@@ -103,44 +103,39 @@ const FEATURES = [
 
 export default function Page() {
   return (
-    <div className="min-h-svh bg-[#f2f2f7]">
+    <div className="min-h-svh bg-[#f7f8fa]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <SiteHeader />
 
-      <main className="mx-auto flex max-w-[680px] flex-col gap-8 px-4 pb-8 pt-5">
-        {/* アプリ画面：計算機が主役 */}
-        <section className="flex flex-col gap-3">
-          <Calculator />
-        </section>
+      <main className="mx-auto flex max-w-5xl flex-col gap-10 px-4 pb-12 pt-6">
+        <Calculator />
 
-        {/* 以下はSEOコンテンツ：iOSグループドリスト */}
-        <section aria-labelledby="features" className="flex flex-col gap-2">
+        <section aria-labelledby="features" className="flex flex-col gap-3">
           <SectionTitle>
             <span id="features">このツールの特徴</span>
           </SectionTitle>
-          <div className="divide-y divide-slate-100 overflow-hidden rounded-[20px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {FEATURES.map((f) => (
-              <article key={f.title} className="flex gap-3.5 px-5 py-4">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-primary/10">
-                  <f.icon className="size-[18px] text-primary" />
-                </span>
-                <div className="min-w-0">
-                  <h3 className="text-[15px] font-bold text-slate-800">{f.title}</h3>
-                  <p className="mt-0.5 text-sm leading-relaxed text-slate-500">{f.body}</p>
-                </div>
+              <article
+                key={f.title}
+                className="rounded-md border border-slate-200 bg-white px-4 py-4"
+              >
+                <f.icon className="size-6 text-primary" />
+                <h3 className="mt-2 text-[15px] font-extrabold text-slate-800">{f.title}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-slate-600">{f.body}</p>
               </article>
             ))}
           </div>
         </section>
 
-        <section aria-labelledby="howto" className="flex flex-col gap-2">
+        <section aria-labelledby="howto" className="flex flex-col gap-3">
           <SectionTitle>
             <span id="howto">使い方</span>
           </SectionTitle>
-          <ol className="divide-y divide-slate-100 overflow-hidden rounded-[20px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
+          <ol className="grid gap-3 md:grid-cols-3">
             {[
               [
                 "出発地・到着地を選ぶ",
@@ -155,66 +150,80 @@ export default function Page() {
                 "ETC／ETC2.0／通常の料金、距離、所要時間の目安、ガソリン代、合計、一人あたりが表示されます。",
               ],
             ].map(([title, body], i) => (
-              <li key={title} className="flex gap-3.5 px-5 py-4">
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#232a3d] text-[13px] font-bold text-white">
+              <li key={title} className="rounded-md border border-slate-200 bg-white px-4 py-4">
+                <span className="flex size-7 items-center justify-center rounded-full bg-[#0f2a52] text-[13px] font-bold text-white">
                   {i + 1}
                 </span>
-                <div className="min-w-0">
-                  <strong className="text-[15px] font-bold text-slate-800">{title}</strong>
-                  <span className="mt-0.5 block text-sm leading-relaxed text-slate-500">
-                    {body}
-                  </span>
-                </div>
+                <strong className="mt-2 block text-[15px] font-extrabold text-slate-800">
+                  {title}
+                </strong>
+                <span className="mt-1 block text-sm leading-relaxed text-slate-600">{body}</span>
               </li>
             ))}
           </ol>
         </section>
 
-        <section aria-labelledby="discount" className="flex flex-col gap-2">
+        <section aria-labelledby="discount" className="flex flex-col gap-3">
           <SectionTitle>
             <span id="discount">ETC割引について</span>
           </SectionTitle>
-          <div className="rounded-[20px] bg-white px-5 py-4 text-sm leading-relaxed text-slate-500 shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
-            <p>
-              <strong className="text-slate-800">深夜割引</strong>は毎日0時から4時の間に高速道路を走行すると
-              ETC料金が30%割引、<strong className="text-slate-800">休日割引</strong>は土日祝日に地方部の高速道路を
-              走行するとETC料金が30%割引になります。出発日時を変えて検索すると、割引が適用されるかどうかを
-              その場で確認できます。長距離ドライブでは出発時間をずらすだけで数千円変わることもあります。
+          <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="bg-slate-50 text-left">
+                  <th scope="col" className="border-b border-slate-200 px-4 py-2.5 font-bold text-slate-700">割引</th>
+                  <th scope="col" className="border-b border-slate-200 px-4 py-2.5 font-bold text-slate-700">対象時間</th>
+                  <th scope="col" className="border-b border-slate-200 px-4 py-2.5 font-bold text-slate-700">割引率</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="border-b border-slate-100">
+                  <th scope="row" className="px-4 py-3 text-left font-bold text-slate-800">深夜割引</th>
+                  <td className="px-4 py-3 text-slate-600">毎日0時〜4時に高速道路を走行</td>
+                  <td className="px-4 py-3 font-bold tabular-nums text-slate-800">ETC料金の30%OFF</td>
+                </tr>
+                <tr>
+                  <th scope="row" className="px-4 py-3 text-left font-bold text-slate-800">休日割引</th>
+                  <td className="px-4 py-3 text-slate-600">土日祝日に地方部の高速道路を走行</td>
+                  <td className="px-4 py-3 font-bold tabular-nums text-slate-800">ETC料金の30%OFF</td>
+                </tr>
+              </tbody>
+            </table>
+            <p className="border-t border-slate-100 px-4 py-3 text-sm leading-relaxed text-slate-600">
+              出発日時を変えて検索すると、割引が適用されるかどうかをその場で確認できます。
+              長距離ドライブでは出発時間をずらすだけで数千円変わることもあります。
             </p>
           </div>
         </section>
 
-        <section aria-labelledby="ic-list" className="flex flex-col gap-2">
+        <section aria-labelledby="ic-list" className="flex flex-col gap-3">
           <SectionTitle>
             <span id="ic-list">主要ICの高速料金一覧</span>
           </SectionTitle>
-          <p className="px-1 text-sm leading-relaxed text-slate-500">
+          <p className="text-sm leading-relaxed text-slate-600">
             全国の主要インターチェンジから、主要ICまでのETC料金・通常料金を一覧で確認できます。
           </p>
-          <div className="divide-y divide-slate-100 overflow-hidden rounded-[20px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
+          <div className="grid overflow-hidden rounded-md border border-slate-200 bg-white sm:grid-cols-2 lg:grid-cols-3">
             {hubs.map((h) => (
-              <ListRow
-                key={h.slug}
-                href={`/ic/${h.slug}/`}
-                title={`${h.name}IC`}
-                sub={h.route_name}
-              />
+              <div key={h.slug} className="border-b border-slate-100 lg:border-r">
+                <ListRow href={`/ic/${h.slug}/`} title={`${h.name}IC`} sub={h.route_name} />
+              </div>
             ))}
           </div>
         </section>
 
-        <section aria-labelledby="faq" className="flex flex-col gap-2">
+        <section aria-labelledby="faq" className="flex flex-col gap-3">
           <SectionTitle>
             <span id="faq">よくある質問</span>
           </SectionTitle>
-          <div className="divide-y divide-slate-100 overflow-hidden rounded-[20px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
+          <div className="divide-y divide-slate-200 overflow-hidden rounded-md border border-slate-200 bg-white">
             {FAQS.map((f) => (
-              <details key={f.q} className="group px-5 py-4">
+              <details key={f.q} className="group px-4 py-3.5">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-bold text-slate-800 [&::-webkit-details-marker]:hidden">
                   {f.q}
                   <ChevronDown className="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
                 </summary>
-                <p className="mt-2 text-sm leading-relaxed text-slate-500">{f.a}</p>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">{f.a}</p>
               </details>
             ))}
           </div>

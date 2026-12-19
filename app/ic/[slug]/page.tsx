@@ -55,65 +55,78 @@ export default async function IcPage({
   }
 
   return (
-    <div className="min-h-svh bg-[#f2f2f7]">
+    <div className="min-h-svh bg-[#f7f8fa]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <SiteHeader />
 
-      <main className="mx-auto flex max-w-[680px] flex-col gap-3 px-4 pb-8 pt-5">
-        <nav aria-label="パンくず" className="flex flex-wrap items-center gap-1 px-1 text-xs text-slate-500">
-          <Link href="/" className="hover:text-primary">高速料金計算</Link>
-          <ChevronRight className="size-3.5" />
-          <Link href="/ic/" className="hover:text-primary">IC一覧</Link>
-          <ChevronRight className="size-3.5" />
-          <span aria-current="page">{hub.name}IC</span>
-        </nav>
-
-        <div className="px-1 pt-1">
-          <h1 className="text-[26px] font-extrabold leading-tight tracking-tight text-slate-900">
+      <main className="mx-auto flex max-w-5xl flex-col gap-8 px-4 pb-12 pt-5">
+        <div>
+          <nav aria-label="パンくず" className="flex flex-wrap items-center gap-1 text-xs text-slate-500">
+            <Link href="/" className="hover:text-primary hover:underline">高速料金計算</Link>
+            <ChevronRight className="size-3.5" />
+            <Link href="/ic/" className="hover:text-primary hover:underline">IC一覧</Link>
+            <ChevronRight className="size-3.5" />
+            <span aria-current="page">{hub.name}IC</span>
+          </nav>
+          <h1 className="mt-3 border-l-4 border-primary pl-2.5 text-xl font-extrabold leading-snug text-[#0f2a52] sm:text-2xl">
             {hub.name}ICの高速料金一覧
           </h1>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
+          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
             {hub.name}IC（{hub.route_name}・{hub.area}）から主要ICまでの、普通車の高速料金一覧です。
             ETC料金・通常料金・距離・所要時間の目安を、近い順に並べています。
             区間名を押すと深夜割引・休日割引やガソリン代まで確認できます。
           </p>
         </div>
 
-        <section aria-label="料金一覧" className="flex flex-col gap-2 pt-2">
+        <section aria-label="料金一覧" className="flex flex-col gap-3">
           <SectionTitle>{hub.name}ICから主要ICへ（普通車）</SectionTitle>
-          <div className="divide-y divide-slate-100 overflow-hidden rounded-[20px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
-            {rows.map(({ hub: h, data }) => (
-              <Link
-                key={h.slug}
-                href={`/route/${pairSlug(slug, h.slug)}/`}
-                className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-slate-50 active:bg-slate-100"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-medium text-slate-800">
-                    {hub.name}IC → {h.name}IC
-                  </span>
-                  <span className="block truncate text-xs text-slate-500">
-                    {h.route_name}・{kmText(data!.distance_km)}・{timeText(data!.distance_km)}
-                  </span>
-                </span>
-                <span className="shrink-0 text-right">
-                  <span className="block text-[15px] font-bold tabular-nums text-slate-800">
-                    ETC {yen(data!.fares.etc)}
-                  </span>
-                  <span className="block text-xs tabular-nums text-slate-500">
-                    通常 {yen(data!.fares.normal)}
-                  </span>
-                </span>
-                <ChevronRight className="size-4 shrink-0 text-slate-300" />
-              </Link>
-            ))}
+          <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
+            <table className="w-full min-w-[640px] border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs text-slate-500">
+                  <th scope="col" className="px-4 py-2.5 font-bold">区間</th>
+                  <th scope="col" className="px-4 py-2.5 font-bold">道路</th>
+                  <th scope="col" className="px-4 py-2.5 text-right font-bold">距離</th>
+                  <th scope="col" className="px-4 py-2.5 text-right font-bold">所要時間</th>
+                  <th scope="col" className="px-4 py-2.5 text-right font-bold">ETC料金</th>
+                  <th scope="col" className="px-4 py-2.5 text-right font-bold">通常料金</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(({ hub: h, data }) => (
+                  <tr key={h.slug} className="border-b border-slate-100 last:border-b-0 hover:bg-blue-50/60">
+                    <td className="px-4 py-2.5">
+                      <Link
+                        href={`/route/${pairSlug(slug, h.slug)}/`}
+                        className="font-bold text-primary hover:underline"
+                      >
+                        {hub.name}IC → {h.name}IC
+                      </Link>
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-600">{h.route_name}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-slate-600">
+                      {kmText(data!.distance_km)}
+                    </td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-slate-600">
+                      {timeText(data!.distance_km)}
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-extrabold tabular-nums text-slate-900">
+                      {yen(data!.fares.etc)}
+                    </td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-slate-600">
+                      {yen(data!.fares.normal)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </section>
 
-        <p className="px-1 pt-2 text-xs leading-relaxed text-slate-500">
+        <p className="text-xs leading-relaxed text-slate-500">
           ※料金は普通車の目安です。実際の料金は走行経路や割引の適用条件によって変わる場合があります。
           正確な情報は各道路事業者の公式サイトをご確認ください。
         </p>
