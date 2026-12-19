@@ -1,0 +1,45 @@
+name: Verify production HTML
+on:
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch production HTML and check tags
+        run: |
+          python3 - <<'PY'
+          import time, urllib.request
+
+          url = "https://kosoku-ryokin.com/"
+          needles = [
+              "0OnauVIoTRrsTmb9rJV4Cn6W5sxJzr5vcSLOWSkfdjA",
+              "lxs8aaX0aoyD7Qhj3N1m6_vgHLiQm9zg6pTPWtG142g",
+              "G-5SQ2N4Y0YZ",
+              "googletagmanager.com/gtag/js",
+          ]
+          last = None
+          for attempt in range(10):
+              try:
+                  req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                  with urllib.request.urlopen(req, timeout=30) as r:
+                      status = r.status
+                      html = r.read().decode(errors="ignore")
+                  head = html.split("</head>")[0] if "</head>" in html else ""
+                  print(f"attempt={attempt} status={status} bytes={len(html)}")
+                  ok = True
+                  for n in needles:
+                      print(f"{n} total={html.count(n)} in_head={head.count(n)}")
+                      if html.count(n) == 0:
+                          ok = False
+                  if ok and status == 200:
+                      raise SystemExit(0)
+                  last = "tags missing"
+              except SystemExit:
+                  raise
+              except Exception as e:
+                  last = repr(e)
+                  print(f"attempt={attempt} error={last}")
+              time.sleep(15)
+          print("FAILED:", last)
+          raise SystemExit(1)
+          PY
