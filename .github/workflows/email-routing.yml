@@ -1,0 +1,38 @@
+name: Email routing support@
+on:
+  workflow_dispatch:
+jobs:
+  routing:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Setup email routing
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+          tok=os.environ['CLOUDFLARE_API_TOKEN']; acct=os.environ['CLOUDFLARE_ACCOUNT_ID']
+          def api(method, path, body=None):
+              req=urllib.request.Request('https://api.cloudflare.com/client/v4'+path, method=method,
+                  headers={'Authorization':'Bearer '+tok,'Content-Type':'application/json'},
+                  data=json.dumps(body).encode() if body else None)
+              try:
+                  with urllib.request.urlopen(req) as r: return json.load(r)
+              except urllib.error.HTTPError as e: return json.load(e)
+          zid='6cb5a4538d63e22ea3c9ce8c1a3cec15'
+          print('enable:', api('POST', f'/zones/{zid}/email/routing/enable', {}).get('success'))
+          dests=api('GET', f'/accounts/{acct}/email/routing/addresses')
+          print('destinations:', [(d['email'], d.get('verified')) for d in dests.get('result') or []], dests.get('errors'))
+          if not any(d['email']=='musehsh9@gmail.com' for d in dests.get('result') or []):
+              r=api('POST', f'/accounts/{acct}/email/routing/addresses', {'email':'musehsh9@gmail.com'})
+              print('add destination:', r.get('success'), r.get('errors'))
+          rules=api('GET', f'/zones/{zid}/email/routing/rules')
+          print('rules:', [(r['name'], r.get('enabled')) for r in rules.get('result') or []], rules.get('errors'))
+          if not any(r['name']=='support' for r in rules.get('result') or []):
+              r=api('POST', f'/zones/{zid}/email/routing/rules', {
+                'name':'support','enabled':True,
+                'matchers':[{'type':'literal','field':'to','value':'support@kosoku-ryokin.com'}],
+                'actions':[{'type':'forward','value':['musehsh9@gmail.com']}]})
+              print('add rule:', r.get('success'), r.get('errors'))
+          PY
