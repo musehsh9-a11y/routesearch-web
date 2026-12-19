@@ -18,6 +18,8 @@ jobs:
               try:
                   with urllib.request.urlopen(req) as r: return json.load(r)
               except urllib.error.HTTPError as e: return json.load(e)
+          lst=api('GET', f'/zones/{zid}/dns_records?type=MX')
+          print('existing MX:', [(r['name'],r['content'],r.get('priority')) for r in lst.get('result') or []])
           for prio,host in [(86,'route1.mx.cloudflare.net'),(65,'route2.mx.cloudflare.net'),(44,'route3.mx.cloudflare.net')]:
               r=api('POST', f'/zones/{zid}/dns_records', {'type':'MX','name':'kosoku-ryokin.com','content':host,'priority':prio,'ttl':1})
               print(host, r.get('success'), r.get('errors'))
