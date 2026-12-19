@@ -41,6 +41,12 @@ export function SiteHeader() {
           >
             IC一覧
           </Link>
+          <Link
+            href="/guide/"
+            className="hidden rounded-md px-3 py-2 transition-colors hover:bg-slate-100 hover:text-primary sm:block"
+          >
+            解説記事
+          </Link>
         </nav>
       </div>
     </header>
@@ -114,6 +120,21 @@ export function SiteFooter() {
             <li>
               <Link href="/ic/" className="hover:text-white hover:underline">
                 主要ICの料金一覧
+              </Link>
+            </li>
+            <li>
+              <Link href="/guide/" className="hover:text-white hover:underline">
+                ETC割引・高速料金の解説記事
+              </Link>
+            </li>
+            <li>
+              <Link href="/about/" className="hover:text-white hover:underline">
+                運営者情報・出典・免責事項
+              </Link>
+            </li>
+            <li>
+              <Link href="/privacy/" className="hover:text-white hover:underline">
+                プライバシーポリシー
               </Link>
             </li>
           </ul>

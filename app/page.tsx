@@ -2,7 +2,9 @@ import { Car, ChevronDown, Fuel, Route, Users } from "lucide-react"
 
 import Calculator from "@/components/calculator"
 import { ListRow, SectionTitle, SiteFooter, SiteHeader } from "@/components/site-shell"
-import { hubs } from "@/lib/pairs"
+import Link from "next/link"
+import { hubs, pairKey, pairSlug, pairs, yen } from "@/lib/pairs"
+import { guides } from "@/lib/guides"
 import { SITE_URL } from "./layout"
 
 const FAQS = [
@@ -208,6 +210,58 @@ export default function Page() {
               <div key={h.slug} className="border-b border-slate-100 lg:border-r">
                 <ListRow href={`/ic/${h.slug}/`} title={`${h.name}IC`} sub={h.route_name} />
               </div>
+            ))}
+          </div>
+        </section>
+
+        <section aria-labelledby="popular" className="flex flex-col gap-3">
+          <SectionTitle>
+            <span id="popular">人気区間の高速料金</span>
+          </SectionTitle>
+          <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
+            <table className="w-full border-collapse text-sm">
+              <tbody>
+                {[
+                  ["tokyo", "nagoya"],
+                  ["tokyo", "kyoto-minami"],
+                  ["tokyo", "sendai-miyagi"],
+                  ["nagoya", "kyoto-minami"],
+                  ["tokyo", "shizuoka"],
+                  ["nagoya", "higashiosaka-minami"],
+                ]
+                  .filter(([f, t]) => pairs[pairKey(f, t)])
+                  .map(([f, t]) => {
+                    const from = hubs.find((h) => h.slug === f)!
+                    const to = hubs.find((h) => h.slug === t)!
+                    const data = pairs[pairKey(f, t)]
+                    return (
+                      <tr key={`${f}-${t}`} className="border-b border-slate-100 last:border-b-0 hover:bg-blue-50/60">
+                        <td className="px-4 py-2.5">
+                          <Link href={`/route/${pairSlug(f, t)}/`} className="font-bold text-primary hover:underline">
+                            {from.name}IC → {to.name}IC
+                          </Link>
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-bold tabular-nums text-slate-900">
+                          ETC {yen(data?.fares.etc)}
+                        </td>
+                      </tr>
+                    )
+                  })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section aria-labelledby="guide" className="flex flex-col gap-3">
+          <SectionTitle>
+            <span id="guide">ETC割引・高速料金の解説記事</span>
+          </SectionTitle>
+          <div className="divide-y divide-slate-100 overflow-hidden rounded-md border border-slate-200 bg-white">
+            {guides.map((g) => (
+              <Link key={g.slug} href={`/guide/${g.slug}/`} className="block px-4 py-3.5 transition-colors hover:bg-blue-50/60">
+                <span className="block text-[15px] font-extrabold text-slate-800">{g.title}</span>
+                <span className="mt-0.5 block text-sm text-slate-600">{g.description}</span>
+              </Link>
             ))}
           </div>
         </section>

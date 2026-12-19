@@ -1,5 +1,6 @@
 import hubsData from "@/data/hubs.json"
 import pairsData from "@/data/pairs.json"
+import pairsVehiclesData from "@/data/pairs-vehicles.json"
 
 export type Hub = {
   slug: string
@@ -23,6 +24,15 @@ export type PairFare = {
 
 export const hubs = hubsData as Hub[]
 export const pairs = (pairsData as { pairs: Record<string, PairFare> }).pairs
+export const pairsFetchedAt = (pairsData as { fetchedAt?: string }).fetchedAt ?? null
+export const pairsFetchedDate = pairsFetchedAt
+  ? new Date(pairsFetchedAt).toLocaleDateString("ja-JP", {
+      timeZone: "Asia/Tokyo",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    })
+  : null
 export const hubBySlug = new Map(hubs.map((h) => [h.slug, h]))
 
 export const pairKey = (from: string, to: string) => `${from}__${to}`
@@ -52,3 +62,19 @@ export function gasolineYen(distanceKm: number | null | undefined) {
   if (distanceKm == null) return null
   return Math.round((distanceKm / 15) * 170)
 }
+
+export type FareSet = {
+  normal: number | null
+  etc: number | null
+  midnight: number | null
+  holiday: number | null
+}
+export type VehicleFares = {
+  light: FareSet
+  medium: FareSet
+  large: FareSet
+  extra_large: FareSet
+}
+export const pairsVehicles = (
+  pairsVehiclesData as { pairs: Record<string, VehicleFares> }
+).pairs

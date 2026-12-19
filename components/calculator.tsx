@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { track } from "@/lib/analytics"
 
 // ---------- types ----------
 export type NodeItem = {
@@ -273,6 +274,7 @@ function IcPicker({
         setPlaceError("近くにICが見つかりませんでした。")
         return
       }
+      track("select_ic", { search_type: "place", field: label })
       onChange({ node: best.node, placeName: place.name })
       setOpen(false)
     } finally {
@@ -282,6 +284,14 @@ function IcPicker({
 
   const loading = loadingIc || loadingPlace || loadingNearest
   const empty = !loading && items.length === 0 && places.length === 0
+  const lastNoResult = useRef("")
+  useEffect(() => {
+    const q = text.trim()
+    if (open && empty && q.length >= 2 && lastNoResult.current !== q) {
+      lastNoResult.current = q
+      track("route_search_no_result", { query: q.slice(0, 50), field: label })
+    }
+  }, [open, empty, text, label])
 
   return (
     <div className="relative">
@@ -397,6 +407,7 @@ function IcPicker({
                           className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-blue-50/60"
                           onMouseDown={(e) => e.preventDefault()}
                           onClick={() => {
+                            track("select_ic", { search_type: "ic", field: label })
                             onChange({ node: n })
                             setOpen(false)
                           }}
@@ -694,7 +705,7 @@ export function FareResult({
         <h2 className="bg-[#0f2a52] px-4 py-2.5 text-sm font-bold text-white">
           高速料金（{VEHICLES.find((v) => v.value === vehicle)?.label ?? vehicle}）
         </h2>
-        <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
+        <Tabs value={tab} onValueChange={(v) => { setTab(String(v)); track("discount_select", { discount_type: String(v) }) }}>
           <TabsList className="grid h-auto w-full grid-cols-3 gap-0 rounded-none bg-white p-0 group-data-horizontal/tabs:h-auto">
             {fareTabs.map((t) => (
               <TabsTrigger
@@ -951,6 +962,11 @@ export default function Calculator() {
         JSON.stringify({ fuelEconomy, fuelPrice, people, vehicle }),
       )
     } catch {}
+    track("route_search", {
+      vehicle_class: vehicle,
+      has_via: v ? "yes" : "no",
+      search_type: f.placeName || t.placeName ? "place" : "ic",
+    })
     router.push(
       buildResultHref(f, v, t, { vehicle, departure, fuelEconomy, fuelPrice, people }),
     )
@@ -1017,7 +1033,7 @@ export default function Calculator() {
             </span>
             <ToggleGroup
               value={[vehicle]}
-              onValueChange={(v: string[]) => v[0] && setVehicle(v[0])}
+              onValueChange={(v: string[]) => { if (v[0]) { setVehicle(v[0]); track("vehicle_select", { vehicle_class: v[0] }) } }}
               spacing={0}
               className="grid w-full grid-cols-5 overflow-hidden rounded-md border border-slate-300"
               aria-label="車種"

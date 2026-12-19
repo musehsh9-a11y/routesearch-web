@@ -3,6 +3,9 @@ import { Noto_Sans_JP } from "next/font/google"
 
 import "./globals.css"
 import { cn } from "@/lib/utils"
+import { GoogleAnalytics } from "@/components/google-analytics"
+import { WebVitals } from "@/components/web-vitals"
+import { ClickTracking } from "@/components/click-tracking"
 
 const notoSansJp = Noto_Sans_JP({
   subsets: ["latin"],
@@ -76,7 +79,12 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="ja" className={cn("antialiased", "font-sans", notoSansJp.variable)}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <GoogleAnalytics />
+        <WebVitals />
+        <ClickTracking />
+      </body>
     </html>
   )
 }

@@ -44,13 +44,31 @@ export default async function IcPage({
     .filter((r) => r.data)
     .sort((a, b) => (a.data!.distance_km ?? 1e9) - (b.data!.distance_km ?? 1e9))
 
+  const nearby = rows.slice(0, 5)
+  const sameRoute = hubs.filter((h) => h.slug !== slug && h.route_name === hub.route_name)
+  const cheapest = [...rows].sort((a, b) => (a.data!.fares.etc ?? 1e9) - (b.data!.fares.etc ?? 1e9))[0]
+  const farthest = rows[rows.length - 1]
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
     itemListElement: [
       { "@type": "ListItem", position: 1, name: "高速料金計算", item: `${SITE_URL}/` },
       { "@type": "ListItem", position: 2, name: "IC一覧", item: `${SITE_URL}/ic/` },
-      { "@type": "ListItem", position: 3, name: `${hub.name}IC`, item: `${SITE_URL}/ic/${slug}/` },
+        { "@type": "ListItem", position: 3, name: `${hub.name}IC`, item: `${SITE_URL}/ic/${slug}/` },
+        ],
+      },
+      {
+        "@type": "ItemList",
+        name: `${hub.name}ICから主要ICへの高速料金一覧`,
+        itemListElement: rows.slice(0, 20).map((r, i) => ({
+          "@type": "ListItem",
+          position: i + 1,
+          name: `${hub.name}ICから${r.hub.name}IC`,
+          url: `${SITE_URL}/route/${pairSlug(slug, r.hub.slug)}/`,
+        })),
+      },
     ],
   }
 
@@ -79,6 +97,51 @@ export default async function IcPage({
             ETC料金・通常料金・距離・所要時間の目安を、近い順に並べています。
             区間名を押すと深夜割引・休日割引やガソリン代まで確認できます。
           </p>
+          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
+            {hub.name}ICは{hub.route_name}（{hub.area}）のインターチェンジです。
+            主要IC{rows.length}か所への料金を掲載しています。
+            {cheapest && (
+              <>
+                一番近いのは{cheapest.hub.name}ICでETC {yen(cheapest.data!.fares.etc)}、
+              </>
+            )}
+            {farthest && (
+              <>
+                一番遠いのは{farthest.hub.name}IC（{kmText(farthest.data!.distance_km)}）で
+                ETC {yen(farthest.data!.fares.etc)}です。
+              </>
+            )}
+            {sameRoute.length > 0 && (
+              <>
+                同じ{hub.route_name}の主要ICは
+                {sameRoute.map((h, i) => (
+                  <span key={h.slug}>
+                    {i > 0 && "・"}
+                    <Link href={`/ic/${h.slug}/`} className="font-bold text-primary hover:underline">
+                      {h.name}IC
+                    </Link>
+                  </span>
+                ))}
+                です。
+              </>
+            )}
+          </p>
+          {nearby.length > 0 && (
+            <p className="mt-2 text-sm text-slate-600">
+              近くのIC：
+              {nearby.map((r, i) => (
+                <span key={r.hub.slug}>
+                  {i > 0 && " ／ "}
+                  <Link
+                    href={`/route/${pairSlug(slug, r.hub.slug)}/`}
+                    className="font-bold text-primary hover:underline"
+                  >
+                    {r.hub.name}IC（{kmText(r.data!.distance_km)}・ETC {yen(r.data!.fares.etc)}）
+                  </Link>
+                </span>
+              ))}
+            </p>
+          )}
         </div>
 
         <section aria-label="料金一覧" className="flex flex-col gap-3">

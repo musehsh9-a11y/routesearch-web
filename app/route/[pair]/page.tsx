@@ -14,6 +14,8 @@ import {
   pairKey,
   pairSlug,
   pairs,
+  pairsFetchedDate,
+  pairsVehicles,
   parsePairSlug,
   timeText,
   yen,
@@ -38,10 +40,10 @@ export async function generateMetadata({
   if (!parsed) return {}
   const { from, to } = parsed
   const data = pairs[pairKey(from.slug, to.slug)]
-  const title = `${from.name}ICから${to.name}IC 高速料金｜ETC${yen(data?.fares.etc)}・通常${yen(data?.fares.normal)}`
+  const title = `${from.name}ICから${to.name}IC 高速料金は${yen(data?.fares.etc)}｜距離${kmText(data?.distance_km)}・${timeText(data?.distance_km)}【普通車・ETC】`
   const description = `${from.name}IC（${from.route_name}）から${to.name}IC（${to.route_name}）までの高速料金は、普通車でETC${yen(data?.fares.etc)}、通常${yen(data?.fares.normal)}、深夜割引・休日割引で${yen(data?.fares.midnight)}。距離は${kmText(data?.distance_km)}、所要時間は${timeText(data?.distance_km)}が目安です。ガソリン代や合計金額も確認できます。`
   return {
-    title,
+    title: { absolute: title },
     description,
     alternates: { canonical: `/route/${pair}/` },
     openGraph: { title, description, url: `/route/${pair}/`, type: "website" },
@@ -134,6 +136,26 @@ export default async function PairPage({
             普通車の高速料金は<strong className="text-slate-900">ETC {yen(data.fares.etc)}</strong>、
             通常料金は<strong className="text-slate-900">{yen(data.fares.normal)}</strong>です。
             距離は{kmText(data.distance_km)}、所要時間は{timeText(data.distance_km)}が目安です。
+          </p>
+          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
+            深夜割引（0時〜4時）・休日割引（土日祝）が適用されると
+            <strong className="text-slate-900">{yen(data.fares.midnight)}</strong>になり、
+            通常料金との差は
+            <strong className="text-slate-900">
+              {data.fares.normal != null && data.fares.midnight != null
+                ? yen(data.fares.normal - data.fares.midnight)
+                : "—"}
+            </strong>
+            です。ガソリン代（燃費15km/L・170円/L）は約{yen(gas)}で、
+            ETC料金と合わせた合計は約{yen(totalEtc)}です。
+            {data.breakdown && data.breakdown.length > 0 && (
+              <>主な経路は{data.breakdown.map((b) => b.route_name).join("・")}です。</>
+            )}
+            割引の条件は
+            <Link href="/guide/midnight-discount/" className="font-bold text-primary hover:underline">深夜割引の解説</Link>
+            ・
+            <Link href="/guide/holiday-discount/" className="font-bold text-primary hover:underline">休日割引の解説</Link>
+            をご覧ください。
           </p>
         </div>
 
@@ -252,6 +274,49 @@ export default async function PairPage({
           )}
         </div>
 
+        <section aria-label="車種別料金表" className="flex flex-col gap-3">
+          <SectionTitle>車種別料金表（{from.name}IC → {to.name}IC）</SectionTitle>
+          <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
+            <table className="w-full min-w-[560px] border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500">
+                  <th scope="col" className="px-4 py-2.5 text-left font-bold">車種</th>
+                  <th scope="col" className="px-4 py-2.5 text-right font-bold">通常（現金・カード）</th>
+                  <th scope="col" className="px-4 py-2.5 text-right font-bold">ETC</th>
+                  <th scope="col" className="px-4 py-2.5 text-right font-bold">深夜割引</th>
+                  <th scope="col" className="px-4 py-2.5 text-right font-bold">休日割引</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  { label: "軽自動車", fares: pairsVehicles[pairKey(from.slug, to.slug)]?.light },
+                  { label: "普通車", fares: data.fares },
+                  { label: "中型車", fares: pairsVehicles[pairKey(from.slug, to.slug)]?.medium },
+                  { label: "大型車", fares: pairsVehicles[pairKey(from.slug, to.slug)]?.large },
+                  { label: "特大車", fares: pairsVehicles[pairKey(from.slug, to.slug)]?.extra_large },
+                ].map((row) => (
+                  <tr
+                    key={row.label}
+                    className={`border-b border-slate-100 last:border-b-0 ${row.label === "普通車" ? "bg-blue-50/60 font-bold" : ""}`}
+                  >
+                    <th scope="row" className="px-4 py-2.5 text-left font-bold text-slate-800">{row.label}</th>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-slate-700">{yen(row.fares?.normal)}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-slate-700">{yen(row.fares?.etc)}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-slate-700">{yen(row.fares?.midnight)}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-slate-700">{yen(row.fares?.holiday)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="border-t border-slate-100 px-4 py-3 text-xs leading-relaxed text-slate-500">
+              休日割引は軽自動車・普通車のみが対象です（中型車以上は「—」）。
+              車種区分については
+              <Link href="/guide/vehicle-classes/" className="font-bold text-primary hover:underline">車種区分の解説</Link>
+              をご覧ください。
+            </p>
+          </div>
+        </section>
+
         <section aria-label="よくある質問" className="flex flex-col gap-3">
           <SectionTitle>よくある質問</SectionTitle>
           <div className="divide-y divide-slate-200 overflow-hidden rounded-md border border-slate-200 bg-white">
@@ -315,6 +380,7 @@ export default async function PairPage({
         <p className="text-xs leading-relaxed text-slate-500">
           ※料金は普通車の目安です。実際の料金は走行経路や割引の適用条件によって変わる場合があります。
           正確な情報は各道路事業者の公式サイトをご確認ください。
+          {pairsFetchedDate && <>料金データ更新日：{pairsFetchedDate}。</>}
           {hubBySlug.get(from.slug)?.area && ""}
         </p>
       </main>
