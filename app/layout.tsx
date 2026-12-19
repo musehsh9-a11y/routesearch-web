@@ -65,7 +65,10 @@ export const metadata: Metadata = {
     description: DESCRIPTION,
   },
   verification: {
-    google: "0OnauVIoTRrsTmb9rJV4Cn6W5sxJzr5vcSLOWSkfdjA",
+    google: [
+      "0OnauVIoTRrsTmb9rJV4Cn6W5sxJzr5vcSLOWSkfdjA",
+      "lxs8aaX0aoyD7Qhj3N1m6_vgHLiQm9zg6pTPWtG142g",
+    ],
   },
   formatDetection: { telephone: false },
   appleWebApp: { capable: true, title: "高速料金計算" },
