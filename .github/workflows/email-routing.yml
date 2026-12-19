@@ -21,7 +21,8 @@ jobs:
                   with urllib.request.urlopen(req) as r: return json.load(r)
               except urllib.error.HTTPError as e: return json.load(e)
           zid='6cb5a4538d63e22ea3c9ce8c1a3cec15'
-          e=api('POST', f'/zones/{zid}/email/routing/enable', {}); print('enable:', e.get('success'), e.get('errors'), e.get('result'))
+          e=api('POST', f'/zones/{zid}/email/routing/enable', {}); print('settings:', api('GET', f'/zones/{zid}/email/routing'))
+          print('enable:', e.get('success'), e.get('errors'), e.get('result'))
           dests=api('GET', f'/accounts/{acct}/email/routing/addresses')
           print('destinations:', [(d['email'], d.get('verified')) for d in dests.get('result') or []], dests.get('errors'))
           if not any(d['email']=='musehsh9@gmail.com' for d in dests.get('result') or []):
