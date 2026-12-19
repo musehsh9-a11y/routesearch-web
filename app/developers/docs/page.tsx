@@ -5,7 +5,7 @@ import { SiteFooter, SiteHeader } from "@/components/site-shell"
 import { ApiPlayground } from "@/components/api-playground"
 
 export const metadata: Metadata = {
-  title: "高速料金API ドキュメント（提供準備中）",
+  title: "高速料金API ドキュメント",
   description:
     "高速料金APIのエンドポイント、パラメータ、レスポンス、エラー、レート制限の仕様。料金計算とIC検索の2エンドポイントを提供予定です。",
   alternates: { canonical: "/developers/docs/" },
@@ -69,7 +69,7 @@ export default function ApiDocsPage() {
       <main className="mx-auto flex max-w-4xl flex-col gap-10 px-4 pb-14 pt-8 text-sm leading-relaxed text-slate-700">
         <section className="flex flex-col gap-3">
           <p className="w-fit rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
-            提供準備中（仕様は変更される場合があります）
+            提供中（仕様は変更される場合があります）
           </p>
           <h1 className="text-2xl font-extrabold text-[#0f2a52]">
             高速料金API ドキュメント
