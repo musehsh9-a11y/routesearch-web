@@ -21,8 +21,8 @@ const PLANS = [
   },
   {
     name: "Standard",
-    price: "月額1,980円",
-    quota: "300,000回/月",
+    price: "月額980円",
+    quota: "150,000回/月",
     rate: "600回/分",
     overage: "上限で停止（超過課金なし）",
     note: "業務システム・配車／経費精算の組み込み向け。",
