@@ -55,7 +55,7 @@ export default async function IcPage({
   }
 
   return (
-    <div className="min-h-svh bg-background">
+    <div className="min-h-svh bg-neutral-100">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
