@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { ChevronRight } from "lucide-react"
 
-export function SiteHeader() {
+export function SiteHeader({ showAppBanner = true }: { showAppBanner?: boolean }) {
   return (
     <>
     <header className="sticky top-0 z-40 bg-white shadow-[0_1px_4px_rgba(15,42,82,0.12)]">
@@ -50,7 +50,7 @@ export function SiteHeader() {
         </nav>
       </div>
     </header>
-    <AppBanner />
+    {showAppBanner && <AppBanner />}
     </>
   )
 }

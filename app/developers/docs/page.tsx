@@ -64,7 +64,7 @@ function Table({
 export default function ApiDocsPage() {
   return (
     <div className="min-h-svh bg-[#f7f8fa]">
-      <SiteHeader />
+      <SiteHeader showAppBanner={false} />
       <main className="mx-auto flex max-w-4xl flex-col gap-10 px-4 pb-14 pt-8 text-sm leading-relaxed text-slate-700">
         <section className="flex flex-col gap-3">
           <p className="w-fit rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
