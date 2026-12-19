@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 
 import { SiteFooter, SiteHeader } from "@/components/site-shell"
+import { ApiPlayground } from "@/components/api-playground"
 
 export const metadata: Metadata = {
   title: "高速料金API ドキュメント（提供準備中）",
@@ -83,6 +84,18 @@ export default function ApiDocsPage() {
             キーはサーバー側でのみ使い、ブラウザやモバイルアプリに埋め込まないでください。
           </p>
           <Code>{`Authorization: Bearer kr_live_...`}</Code>
+          <p>
+            仕様はOpenAPI形式でも公開しています：
+            <a href="/openapi.json" className="font-bold text-primary hover:underline">
+              openapi.json
+            </a>
+            （Swagger UIやPostmanにそのまま読み込めます）
+          </p>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <H2>プレイグラウンド</H2>
+          <ApiPlayground />
         </section>
 
         <section className="flex flex-col gap-4">
