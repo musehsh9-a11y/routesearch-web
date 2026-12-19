@@ -1,0 +1,181 @@
+import type { Metadata } from "next"
+import Link from "next/link"
+
+import { SiteFooter, SiteHeader } from "@/components/site-shell"
+
+export const metadata: Metadata = {
+  title: "高速料金API（提供準備中）",
+  description:
+    "出発ICと到着IC、車種、出発日時から高速道路のETC料金・通常料金・深夜割引・休日割引、距離、経路内訳を返す高速料金API。料金プラン案とドキュメントを公開しています。",
+  alternates: { canonical: "/developers/" },
+}
+
+const PLANS = [
+  {
+    name: "Trial",
+    price: "無料",
+    quota: "500回/月",
+    rate: "10回/分",
+    overage: "超過不可",
+    note: "動作確認用。商用利用は不可の予定です。",
+  },
+  {
+    name: "Starter",
+    price: "月額2,980円",
+    quota: "3,000回/月",
+    rate: "60回/分",
+    overage: "超過分 1.5円/回（任意設定）",
+    note: "個人開発・小規模サービス向け。",
+  },
+  {
+    name: "Standard",
+    price: "月額9,800円",
+    quota: "15,000回/月",
+    rate: "120回/分",
+    overage: "超過分 0.8円/回（任意設定）",
+    note: "業務システム・配車／経費精算の組み込み向け。",
+  },
+  {
+    name: "Pro",
+    price: "月額29,800円",
+    quota: "60,000回/月",
+    rate: "300回/分",
+    overage: "超過分 0.5円/回（任意設定）",
+    note: "大量リクエスト・IP制限などの相談可。",
+  },
+]
+
+const FEATURES = [
+  {
+    title: "料金は割引込みで返す",
+    body: "通常料金、ETC料金、深夜割引、休日割引に加え、出発日時に対して実際に適用されるETC料金とその根拠を返します。",
+  },
+  {
+    title: "5車種に対応",
+    body: "軽自動車、普通車、中型車、大型車、特大車。物流・商用車の料金計算にも使えます。",
+  },
+  {
+    title: "経路の内訳つき",
+    body: "距離だけでなく、道路ごとの距離と料金配分、通過ICの一覧も返します。請求根拠の説明に使えます。",
+  },
+  {
+    title: "IC検索も同じキーで",
+    body: "IC名のあいまい検索エンドポイントで、利用者の入力からICを特定してそのまま料金計算につなげられます。",
+  },
+]
+
+export default function DevelopersPage() {
+  return (
+    <div className="min-h-svh bg-[#f7f8fa]">
+      <SiteHeader />
+      <main className="mx-auto flex max-w-5xl flex-col gap-10 px-4 pb-14 pt-8 text-sm leading-relaxed text-slate-700">
+        <section className="flex flex-col gap-3">
+          <p className="w-fit rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
+            提供準備中（申込受付はまだ開始していません）
+          </p>
+          <h1 className="text-2xl font-extrabold leading-snug text-[#0f2a52] sm:text-3xl">
+            高速料金API
+          </h1>
+          <p className="max-w-3xl">
+            出発IC・到着IC・車種・出発日時を渡すだけで、高速道路のETC料金、通常料金、
+            深夜割引、休日割引、距離、経路内訳をJSONで返すAPIです。
+            本サイトとiPhoneアプリ「高速料金計算」で使っている計算エンジンを、
+            そのまま外部サービスから呼べる形で提供する予定です。
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href="/developers/docs/"
+              className="rounded-lg bg-[#0f2a52] px-5 py-2.5 font-bold text-white transition-opacity hover:opacity-85"
+            >
+              APIドキュメントを見る
+            </Link>
+            <a
+              href="mailto:musehsh9@gmail.com?subject=%E9%AB%98%E9%80%9F%E6%96%99%E9%87%91API%E3%81%AE%E5%85%88%E8%A1%8C%E7%9B%B8%E8%AB%87"
+              className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 font-bold text-[#0f2a52] transition-colors hover:bg-slate-50"
+            >
+              先行相談（メール）
+            </a>
+          </div>
+          <pre className="overflow-x-auto rounded-lg bg-[#0f2a52] p-4 text-xs leading-relaxed text-slate-100">
+            {`curl "https://api.kosoku-ryokin.com/v1/fare?from=TOMEI-01&to=TOMEI-30&class=ordinary&departure=2026-12-20T10:00:00%2B09:00" \\
+  -H "Authorization: Bearer kr_live_..."`}
+          </pre>
+          <p className="text-xs text-slate-500">
+            ※エンドポイントと認証方式は提供開始時点の予定仕様です。現在はまだ呼び出せません。
+          </p>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="border-l-4 border-primary pl-2.5 text-lg font-extrabold text-[#0f2a52]">
+            できること
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {FEATURES.map((f) => (
+              <div
+                key={f.title}
+                className="rounded-lg border border-slate-200 bg-white p-4"
+              >
+                <h3 className="font-bold text-slate-900">{f.title}</h3>
+                <p className="mt-1">{f.body}</p>
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-slate-500">
+            対象はNEXCO各社・首都高速・阪神高速・本州四国連絡高速道路など。
+            地方の有料道路は対象外です。料金は各道路事業者が公表する料金データをもとに算出した目安で、
+            実際の料金と異なる場合があります。
+          </p>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="border-l-4 border-primary pl-2.5 text-lg font-extrabold text-[#0f2a52]">
+            料金プラン（案）
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {PLANS.map((p) => (
+              <div
+                key={p.name}
+                className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-4"
+              >
+                <h3 className="font-extrabold text-[#0f2a52]">{p.name}</h3>
+                <p className="text-xl font-extrabold text-slate-900">{p.price}</p>
+                <ul className="flex flex-col gap-1 text-[13px]">
+                  <li>リクエスト上限：{p.quota}</li>
+                  <li>レート制限：{p.rate}</li>
+                  <li>{p.overage}</li>
+                </ul>
+                <p className="mt-auto text-xs text-slate-500">{p.note}</p>
+              </div>
+            ))}
+          </div>
+          <ul className="list-disc pl-5 text-xs text-slate-500">
+            <li>価格はすべて案で、提供開始時に確定します。税込／税別の扱いも開始時に明示します。</li>
+            <li>月60,000回を超える利用は個別相談の予定です。</li>
+            <li>超過課金は初期状態ではオフ（上限到達で停止）にし、必要な場合のみ有効化できる形を予定しています。</li>
+            <li>決済はクレジットカード（Stripe）を予定しています。現在はまだ登録できません。</li>
+          </ul>
+        </section>
+
+        <section className="flex flex-col gap-3">
+          <h2 className="border-l-4 border-primary pl-2.5 text-lg font-extrabold text-[#0f2a52]">
+            想定用途
+          </h2>
+          <ul className="list-disc pl-5">
+            <li>物流・配送の配車計画、高速代の見積もり自動化</li>
+            <li>出張・営業の交通費／経費精算の自動計算</li>
+            <li>旅行・ドライブ系アプリやサイトへの料金表示の組み込み</li>
+            <li>社内システムでの区間別コスト集計</li>
+          </ul>
+          <p>
+            仕様の詳細は
+            <Link href="/developers/docs/" className="font-bold text-primary hover:underline">
+              APIドキュメント
+            </Link>
+            をご覧ください。利用量や用途が決まっている場合は、先行相談のメールでお知らせください。
+          </p>
+        </section>
+      </main>
+      <SiteFooter />
+    </div>
+  )
+}
