@@ -205,10 +205,7 @@ function IcPicker({
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<NodeItem[]>([])
   const [places, setPlaces] = useState<GeoPlace[]>([])
-  const [nearest, setNearest] = useState<{
-    place: GeoPlace
-    candidates: NearestCandidate[]
-  } | null>(null)
+  const [placeError, setPlaceError] = useState<string | null>(null)
   const [loadingIc, setLoadingIc] = useState(false)
   const [loadingPlace, setLoadingPlace] = useState(false)
   const [loadingNearest, setLoadingNearest] = useState(false)
@@ -220,7 +217,7 @@ function IcPicker({
   const search = useCallback((q: string) => {
     if (timer.current) clearTimeout(timer.current)
     if (placeTimer.current) clearTimeout(placeTimer.current)
-    setNearest(null)
+    setPlaceError(null)
     if (!q.trim()) {
       setItems([])
       setPlaces([])
@@ -280,16 +277,23 @@ function IcPicker({
 
   async function pickPlace(place: GeoPlace) {
     setLoadingNearest(true)
+    setPlaceError(null)
     try {
       const candidates = await nearestIcs(place)
-      setNearest({ place, candidates })
+      const best = candidates[0]
+      if (!best) {
+        setPlaceError("近くにICが見つかりませんでした。")
+        return
+      }
+      onChange({ node: best.node, placeName: place.name })
+      setOpen(false)
     } finally {
       setLoadingNearest(false)
     }
   }
 
   const loading = loadingIc || loadingPlace || loadingNearest
-  const empty = !loading && items.length === 0 && places.length === 0 && !nearest
+  const empty = !loading && items.length === 0 && places.length === 0
 
   return (
     <div className="relative">
@@ -341,45 +345,8 @@ function IcPicker({
       </div>
       {open && !value && text.trim() && (
         <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg">
-          {nearest ? (
-            <>
-              <div className="border-b px-4 py-2.5 text-xs font-bold text-muted-foreground">
-                「{nearest.place.name}」の最寄りIC
-              </div>
-              {nearest.candidates.length === 0 ? (
-                <div className="px-4 py-3 text-sm text-muted-foreground">
-                  近くにICが見つかりませんでした。
-                </div>
-              ) : (
-                <ul className="max-h-72 overflow-y-auto py-1">
-                  {nearest.candidates.map(({ node: n, distanceKm }) => (
-                    <li key={n.node_id}>
-                      <button
-                        type="button"
-                        className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-accent"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => {
-                          onChange({ node: n, placeName: nearest.place.name })
-                          setOpen(false)
-                        }}
-                      >
-                        <MapPin className="shrink-0 text-primary" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium">{n.name}</span>
-                          <span className="block truncate text-xs text-muted-foreground">
-                            {n.route_name}
-                          </span>
-                        </span>
-                        <span className="shrink-0 text-xs text-muted-foreground">
-                          約{distanceKm.toFixed(1)}km
-                        </span>
-                        <Badge variant="secondary">{KIND_LABEL[n.kind] ?? n.kind}</Badge>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
+          {placeError ? (
+            <div className="px-4 py-3 text-sm text-muted-foreground">{placeError}</div>
           ) : empty ? (
             <div className="px-4 py-3 text-sm text-muted-foreground">
               見つかりませんでした。地名やIC名でお試しください。
