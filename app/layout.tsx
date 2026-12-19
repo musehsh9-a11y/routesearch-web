@@ -1,0 +1,82 @@
+import type { Metadata, Viewport } from "next"
+import { Noto_Sans_JP } from "next/font/google"
+
+import "./globals.css"
+import { cn } from "@/lib/utils"
+
+const notoSansJp = Noto_Sans_JP({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  weight: ["400", "500", "700", "800"],
+})
+
+export const SITE_URL = "https://routesearch-web.musehsh9.workers.dev"
+const TITLE = "高速料金計算｜ETC・通常料金とガソリン代をまとめて計算"
+const DESCRIPTION =
+  "出発ICと到着ICを選ぶだけで、高速道路のETC料金・通常料金・深夜割引・休日割引、距離、ガソリン代、合計金額、一人あたりの割り勘までまとめて計算できる無料ツールです。経由地、車種（軽自動車〜特大車）、出発日時にも対応。"
+
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  title: { default: TITLE, template: "%s｜高速料金計算" },
+  description: DESCRIPTION,
+  keywords: [
+    "高速料金計算",
+    "高速料金",
+    "ETC料金",
+    "高速道路 料金",
+    "深夜割引",
+    "休日割引",
+    "ガソリン代計算",
+    "ドライブ 費用",
+    "割り勘",
+    "NEXCO",
+    "首都高速",
+    "阪神高速",
+  ],
+  authors: [{ name: "高速料金計算" }],
+  creator: "高速料金計算",
+  publisher: "高速料金計算",
+  category: "travel",
+  alternates: { canonical: "/" },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
+  openGraph: {
+    type: "website",
+    locale: "ja_JP",
+    url: "/",
+    siteName: "高速料金計算",
+    title: TITLE,
+    description: DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: TITLE,
+    description: DESCRIPTION,
+  },
+  formatDetection: { telephone: false },
+  appleWebApp: { capable: true, title: "高速料金計算" },
+}
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#2563eb",
+}
+
+export default function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="ja" className={cn("antialiased", "font-sans", notoSansJp.variable)}>
+      <body>{children}</body>
+    </html>
+  )
+}
