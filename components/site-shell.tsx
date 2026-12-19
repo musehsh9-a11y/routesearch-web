@@ -133,6 +133,11 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
+              <Link href="/widget/" className="hover:text-white hover:underline">
+                料金計算ウィジェット（無料埋め込み）
+              </Link>
+            </li>
+            <li>
               <Link href="/about/" className="hover:text-white hover:underline">
                 運営者情報・出典・免責事項
               </Link>

@@ -271,6 +271,13 @@ function isFriendlyFare(url) {
 }
 
 
+// 埋め込みウィジェット（他サイト）から叩けるよう、公開APIだけCORSを許可する。
+function withCors(response) {
+  const headers = new Headers(response.headers)
+  headers.set("access-control-allow-origin", "*")
+  return new Response(response.body, { status: response.status, headers })
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
@@ -285,7 +292,7 @@ export default {
       return Response.redirect(url.toString(), 301)
     }
     if (url.pathname === "/api/geocode") {
-      return geocode(url)
+      return withCors(await geocode(url))
     }
     // 販売基盤（認証・Checkout・Webhook・Portal）。既存の公開APIとは分離。
     const billing = await handleBillingRoutes(request, env, url)
@@ -316,7 +323,7 @@ export default {
       return response
     }
     if (isFriendlyFare(url)) {
-      return friendlyFare(url, env)
+      return withCors(await friendlyFare(url, env))
     }
     if (url.pathname.startsWith("/api/")) {
       const target = new URL(API_ORIGIN)
