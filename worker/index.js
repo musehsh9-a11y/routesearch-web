@@ -31,7 +31,7 @@ async function geocode(url) {
     headers: {
       accept: "application/json",
       "user-agent":
-        "routesearch-web/1.0 (https://routesearch-web.musehsh9.workers.dev)",
+        "routesearch-web/1.0 (https://kosoku-ryokin.com)",
     },
   })
   if (!upstream.ok) {
@@ -55,6 +55,16 @@ async function geocode(url) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
+    // 旧workers.devとwwwは正規ドメインへ301（パス・クエリ維持）
+    if (
+      url.hostname === "routesearch-web.musehsh9.workers.dev" ||
+      url.hostname === "www.kosoku-ryokin.com"
+    ) {
+      url.protocol = "https:"
+      url.hostname = "kosoku-ryokin.com"
+      url.port = ""
+      return Response.redirect(url.toString(), 301)
+    }
     if (url.pathname === "/api/geocode") {
       return geocode(url)
     }

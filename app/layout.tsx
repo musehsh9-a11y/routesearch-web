@@ -13,7 +13,7 @@ const notoSansJp = Noto_Sans_JP({
   weight: ["400", "500", "700", "800"],
 })
 
-export const SITE_URL = "https://routesearch-web.musehsh9.workers.dev"
+export const SITE_URL = "https://kosoku-ryokin.com"
 const TITLE = "高速料金計算｜ETC・通常料金とガソリン代をまとめて計算"
 const DESCRIPTION =
   "出発ICと到着ICを選ぶだけで、高速道路のETC料金・通常料金・深夜割引・休日割引、距離、ガソリン代、合計金額、一人あたりの割り勘までまとめて計算できる無料ツールです。経由地、車種（軽自動車〜特大車）、出発日時にも対応。"
@@ -63,6 +63,9 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: TITLE,
     description: DESCRIPTION,
+  },
+  verification: {
+    google: "0OnauVIoTRrsTmb9rJV4Cn6W5sxJzr5vcSLOWSkfdjA",
   },
   formatDetection: { telephone: false },
   appleWebApp: { capable: true, title: "高速料金計算" },
