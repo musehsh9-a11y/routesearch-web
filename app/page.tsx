@@ -5,6 +5,7 @@ import { ListRow, SectionTitle, SiteFooter, SiteHeader } from "@/components/site
 import Link from "next/link"
 import { hubs, pairKey, pairSlug, pairs, yen } from "@/lib/pairs"
 import { guides } from "@/lib/guides"
+import { cities, cityBySlug, cityPairs } from "@/lib/cities"
 import { SITE_URL } from "./layout"
 
 const FAQS = [
@@ -195,6 +196,31 @@ export default function Page() {
               出発日時を変えて検索すると、割引が適用されるかどうかをその場で確認できます。
               長距離ドライブでは出発時間をずらすだけで数千円変わることもあります。
             </p>
+          </div>
+        </section>
+
+        <section aria-labelledby="city-list" className="flex flex-col gap-3">
+          <SectionTitle>
+            <span id="city-list">都市別の高速料金</span>
+          </SectionTitle>
+          <p className="text-sm leading-relaxed text-slate-600">
+            東京・大阪・名古屋・京都から車で行くといくらかかるか、往復・ガソリン代込み・割り勘までまとめています。
+          </p>
+          <div className="grid overflow-hidden rounded-md border border-slate-200 bg-white sm:grid-cols-2">
+            {cities.map((c) => (
+              <div key={c.slug} className="border-b border-slate-100">
+                <ListRow href={`/city/${c.slug}/`} title={`${c.name}発 高速料金一覧`} sub="行き先別・往復合計・割り勘" />
+              </div>
+            ))}
+            {cityPairs.map((c) => (
+              <div key={c.slug} className="border-b border-slate-100">
+                <ListRow
+                  href={`/city/${c.slug}/`}
+                  title={`${cityBySlug.get(c.from)?.name}〜${cityBySlug.get(c.to)?.name} 高速料金`}
+                  sub="車で行くといくら？往復・ガソリン代込み"
+                />
+              </div>
+            ))}
           </div>
         </section>
 

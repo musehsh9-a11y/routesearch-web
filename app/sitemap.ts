@@ -3,6 +3,7 @@ import type { MetadataRoute } from "next"
 import { SITE_URL } from "./layout"
 import { hubs, pairSlug, pairs, pairsFetchedAt } from "@/lib/pairs"
 import { guides } from "@/lib/guides"
+import { cities, cityPairs } from "@/lib/cities"
 
 export const dynamic = "force-static"
 
@@ -11,6 +12,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const entries: MetadataRoute.Sitemap = [
     { url: `${SITE_URL}/`, lastModified: now, changeFrequency: "weekly", priority: 1 },
     { url: `${SITE_URL}/ic/`, lastModified: now, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${SITE_URL}/city/`, lastModified: now, changeFrequency: "weekly", priority: 0.8 },
+    ...[...cities, ...cityPairs].map((c) => ({
+      url: `${SITE_URL}/city/${c.slug}/`,
+      lastModified: now,
+      changeFrequency: "monthly" as const,
+      priority: 0.7,
+    })),
     { url: `${SITE_URL}/guide/`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/about/`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
     { url: `${SITE_URL}/privacy/`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },

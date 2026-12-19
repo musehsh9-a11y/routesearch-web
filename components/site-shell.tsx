@@ -123,6 +123,11 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
+              <Link href="/city/" className="hover:text-white hover:underline">
+                都市別の高速料金
+              </Link>
+            </li>
+            <li>
               <Link href="/guide/" className="hover:text-white hover:underline">
                 ETC割引・高速料金の解説記事
               </Link>

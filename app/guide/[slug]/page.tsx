@@ -83,6 +83,34 @@ export default async function GuidePage({
               {s.body.map((p, i) => (
                 <p key={i} className="text-sm leading-relaxed text-slate-700 [&+&]:mt-3">{p}</p>
               ))}
+              {s.table && (
+                <div className="mt-4 overflow-x-auto">
+                  <table className="w-full min-w-[480px] border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs text-slate-500">
+                        {s.table.head.map((h) => (
+                          <th key={h} scope="col" className="px-3 py-2 font-bold">{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {s.table.rows.map((row) => (
+                        <tr key={row[0]} className="border-b border-slate-100 last:border-b-0">
+                          <th scope="row" className="whitespace-nowrap px-3 py-2.5 text-left font-bold text-slate-800">{row[0]}</th>
+                          <td className="px-3 py-2.5 leading-relaxed text-slate-700">{row[1]}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {s.source && (
+                <p className="mt-3 text-xs text-slate-500">
+                  <a href={s.source.url} target="_blank" rel="noopener noreferrer" className="font-bold text-primary hover:underline">
+                    {s.source.label}
+                  </a>
+                </p>
+              )}
             </div>
           </section>
         ))}

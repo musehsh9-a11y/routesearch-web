@@ -41,7 +41,9 @@ export async function generateMetadata({
   const { from, to } = parsed
   const data = pairs[pairKey(from.slug, to.slug)]
   const title = `${from.name}ICから${to.name}IC 高速料金は${yen(data?.fares.etc)}｜距離${kmText(data?.distance_km)}・${timeText(data?.distance_km)}【普通車・ETC】`
-  const description = `${from.name}IC（${from.route_name}）から${to.name}IC（${to.route_name}）までの高速料金は、普通車でETC${yen(data?.fares.etc)}、通常${yen(data?.fares.normal)}、深夜割引・休日割引で${yen(data?.fares.midnight)}。距離は${kmText(data?.distance_km)}、所要時間は${timeText(data?.distance_km)}が目安です。ガソリン代や合計金額も確認できます。`
+  const gas = gasolineYen(data?.distance_km)
+  const total = data?.fares.etc != null ? data.fares.etc + (gas ?? 0) : null
+  const description = `${from.name}IC（${from.route_name}）から${to.name}IC（${to.route_name}）までの高速料金は、普通車でETC${yen(data?.fares.etc)}（往復${yen(data?.fares.etc != null ? data.fares.etc * 2 : null)}）、通常${yen(data?.fares.normal)}、深夜割引で${yen(data?.fares.midnight)}。距離${kmText(data?.distance_km)}・${timeText(data?.distance_km)}。ガソリン代込み合計は約${yen(total)}、4人割り勘で1人約${yen(total != null ? Math.round(total / 4) : null)}です。`
   return {
     title: { absolute: title },
     description,
@@ -65,6 +67,9 @@ export default async function PairPage({
   const reverse = pairs[pairKey(to.slug, from.slug)]
   const gas = gasolineYen(data.distance_km)
   const totalEtc = data.fares.etc != null ? data.fares.etc + (gas ?? 0) : null
+  const roundTripEtc = data.fares.etc != null ? data.fares.etc * 2 : null
+  const roundTripTotal = totalEtc != null ? totalEtc * 2 : null
+  const split = (n: number) => (totalEtc != null ? Math.round(totalEtc / n) : null)
 
   const faqs = [
     {
@@ -78,6 +83,14 @@ export default async function PairPage({
     {
       q: `ガソリン代を含めた合計はいくらですか？`,
       a: `燃費15km/L、ガソリン170円/Lの場合、ガソリン代は約${yen(gas)}です。ETC料金と合わせた合計は約${yen(totalEtc)}になります。`,
+    },
+    {
+      q: `${from.name}ICから${to.name}ICまで往復するといくらですか？`,
+      a: `ETC料金の往復は${yen(roundTripEtc)}です。ガソリン代まで含めた往復の合計は約${yen(roundTripTotal)}が目安です。`,
+    },
+    {
+      q: `割り勘すると1人あたりいくらですか？`,
+      a: `ETC料金＋ガソリン代の片道合計約${yen(totalEtc)}を割り勘すると、2人で1人約${yen(split(2))}、3人で1人約${yen(split(3))}、4人で1人約${yen(split(4))}です。`,
     },
   ]
   const jsonLd = {
@@ -157,6 +170,15 @@ export default async function PairPage({
             <Link href="/guide/holiday-discount/" className="font-bold text-primary hover:underline">休日割引の解説</Link>
             をご覧ください。
           </p>
+          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
+            往復する場合は、ETC料金だけで<strong className="text-slate-900">{yen(roundTripEtc)}</strong>、
+            ガソリン代まで含めた往復合計は約<strong className="text-slate-900">{yen(roundTripTotal)}</strong>が目安です。
+            片道の合計約{yen(totalEtc)}を割り勘すると、2人で1人約{yen(split(2))}、
+            3人で1人約{yen(split(3))}、4人で1人約{yen(split(4))}になります。
+            休日割引が使えない日（GW・お盆・年末年始・3連休など）は
+            <Link href="/guide/holiday-discount-excluded-days/" className="font-bold text-primary hover:underline">休日割引の適用除外日カレンダー</Link>
+            で確認できます。
+          </p>
         </div>
 
         {/* 料金サマリー（表形式） */}
@@ -208,6 +230,11 @@ export default async function PairPage({
                   ["休日割引（土日祝・30%OFF）", yen(data.fares.holiday), false],
                   [`ガソリン代（${kmText(data.distance_km)} ÷ 15km/L × 170円/L）`, yen(gas), false],
                   ["合計（ETC＋ガソリン代）", yen(totalEtc), true],
+                  ["往復（ETC料金のみ）", yen(roundTripEtc), false],
+                  ["往復合計（ガソリン代込み）", yen(roundTripTotal), true],
+                  ["割り勘 2人（1人あたり・片道合計）", yen(split(2)), false],
+                  ["割り勘 3人（1人あたり・片道合計）", yen(split(3)), false],
+                  ["割り勘 4人（1人あたり・片道合計）", yen(split(4)), false],
                 ].map(([label, value, strong]) => (
                   <tr key={label as string} className="border-b border-slate-100 last:border-b-0">
                     <th scope="row" className="bg-slate-50 px-4 py-2.5 text-left font-medium text-slate-700">
