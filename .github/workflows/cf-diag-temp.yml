@@ -8,6 +8,15 @@ jobs:
       CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - run: |
-          echo "verify:"; curl -s -o /tmp/v.json -w "%{http_code}\n" -H "Authorization: Bearer $CF_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify; cat /tmp/v.json; echo
-          echo "scripts list:"; curl -s -o /tmp/s.json -w "%{http_code}\n" -H "Authorization: Bearer $CF_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/workers/scripts"; python3 -c "import json;d=json.load(open('/tmp/s.json'));print(d.get('success'),d.get('errors'));print([r.get('id') for r in d.get('result') or []])"
-          echo "assets session probe:"; curl -s -o /tmp/a.json -w "%{http_code}\n" -X POST -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" -d '{"manifest":{}}' "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/workers/scripts/routesearch-web/assets-upload-session"; cat /tmp/a.json; echo
+          cat > /tmp/worker.js <<'EOF'
+          export default { fetch() { return new Response("ok"); } };
+          EOF
+          cat > /tmp/meta.json <<'EOF'
+          {"main_module":"worker.js","compatibility_date":"2026-11-24"}
+          EOF
+          echo "put script:"
+          curl -s -o /tmp/p.json -w "%{http_code}\n" -X PUT -H "Authorization: Bearer $CF_TOKEN" -F "metadata=@/tmp/meta.json;type=application/json" -F "worker.js=@/tmp/worker.js;type=application/javascript+module" "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/workers/scripts/routesearch-web"
+          python3 -c "import json;d=json.load(open('/tmp/p.json'));print(d.get('success'),d.get('errors'))"
+          echo "assets session probe after:"
+          curl -s -o /tmp/a.json -w "%{http_code}\n" -X POST -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" -d '{"manifest":{}}' "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/workers/scripts/routesearch-web/assets-upload-session"
+          cat /tmp/a.json; echo
