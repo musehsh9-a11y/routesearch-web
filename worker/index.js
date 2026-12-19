@@ -1,6 +1,8 @@
 // 静的アセット配信 + RouteSearch本番APIへのプロキシ + 地名検索（Nominatim）。
 // APIはCORSヘッダを返さないため、ブラウザからは同一オリジンの /api/* を叩く。
 // 同一アカウントのworkers.dev同士のfetchは1042になるためService Binding経由で呼ぶ。
+import { authenticateApiKey, handleBillingRoutes, recordUsage } from "./billing.js"
+
 const API_ORIGIN = "https://routesearch-gateway.musehsh9.workers.dev"
 
 // Nominatim利用ポリシー: 1秒1リクエストまで。isolate内で直列化し、結果はキャッシュする。
@@ -284,6 +286,34 @@ export default {
     }
     if (url.pathname === "/api/geocode") {
       return geocode(url)
+    }
+    // 販売基盤（認証・Checkout・Webhook・Portal）。既存の公開APIとは分離。
+    const billing = await handleBillingRoutes(request, env, url)
+    if (billing) return billing
+    // キー必須の有料API。既存の /api/fare（プレイグラウンド・計算機）はキーなしのまま。
+    if (url.pathname === "/api/v1/fare" || url.pathname === "/api/v1/nodes") {
+      const auth = await authenticateApiKey(request, env)
+      if (auth.error) return auth.error
+      let response
+      if (url.pathname === "/api/v1/fare") {
+        const fareUrl = new URL(url)
+        fareUrl.pathname = "/api/fare"
+        response = await friendlyFare(fareUrl, env)
+      } else {
+        const target = new URL(API_ORIGIN)
+        target.pathname = "/v1/nodes"
+        target.search = url.search
+        const upstream = env.GATEWAY
+          ? await env.GATEWAY.fetch(target.toString(), { headers: { accept: "application/json" } })
+          : await fetch(target.toString(), { headers: { accept: "application/json" } })
+        const headers = new Headers(upstream.headers)
+        headers.delete("set-cookie")
+        response = new Response(upstream.body, { status: upstream.status, headers })
+      }
+      if (response.status === 200 || response.status === 404) {
+        await recordUsage(env, auth)
+      }
+      return response
     }
     if (isFriendlyFare(url)) {
       return friendlyFare(url, env)

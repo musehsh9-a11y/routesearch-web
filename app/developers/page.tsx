@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 
 import { SiteFooter, SiteHeader } from "@/components/site-shell"
+import { ApiSignup } from "@/components/api-signup"
 
 export const metadata: Metadata = {
   title: "高速料金API（提供準備中）",
@@ -63,7 +64,7 @@ export default function DevelopersPage() {
       <main className="mx-auto flex max-w-5xl flex-col gap-10 px-4 pb-14 pt-8 text-sm leading-relaxed text-slate-700">
         <section className="flex flex-col gap-3">
           <p className="w-fit rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
-            提供準備中（申込受付はまだ開始していません）
+            提供準備中（申込基盤を構築中です）
           </p>
           <h1 className="text-2xl font-extrabold leading-snug text-[#0f2a52] sm:text-3xl">
             高速料金API
@@ -93,7 +94,7 @@ export default function DevelopersPage() {
   -H "Authorization: Bearer kr_live_..."`}
           </pre>
           <p className="text-xs text-slate-500">
-            ※エンドポイントと認証方式は提供開始時点の予定仕様です。現在はまだ呼び出せません。
+            ※有料APIのエンドポイントは提供開始時点の予定仕様です。ドキュメントのプレイグラウンドでは今すぐ試せます。
           </p>
         </section>
 
@@ -144,8 +145,9 @@ export default function DevelopersPage() {
             <li>価格はすべて案で、提供開始時に確定します。税込／税別の扱いも開始時に明示します。</li>
             <li>月1,000,000回を超える利用は個別相談の予定です。</li>
             <li>超過課金はProプランのみで、初期状態はオフ（上限到達で停止）。必要な場合のみ有効化できる形を予定しています。他のプランは上限で停止し、超過分は請求しません。</li>
-            <li>決済はクレジットカード（Stripe）を予定しています。現在はまだ登録できません。</li>
+            <li>決済はクレジットカード（Stripe）です。申込基盤は構築中で、受付開始までは下のフォームから登録できません。</li>
           </ul>
+          <ApiSignup />
         </section>
 
         <section className="flex flex-col gap-3">
