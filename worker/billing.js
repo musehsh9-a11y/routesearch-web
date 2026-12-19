@@ -388,6 +388,7 @@ export async function handleCheckout(request, env, url) {
     client_reference_id: user.id,
     metadata: { user_id: user.id, plan },
     subscription_data: { metadata: { user_id: user.id, plan } },
+    managed_payments: { enabled: false },
   }
   if (user.stripe_customer_id) params.customer = user.stripe_customer_id
   else params.customer_email = email
