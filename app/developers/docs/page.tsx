@@ -114,7 +114,7 @@ export default function ApiDocsPage() {
               ["via", "任意", "経由地。複数はセミコロン区切り（例：35.1709,136.8815;34.9560,135.7515）"],
               ["vehicle", "任意", "車種。軽自動車／普通車（既定）／中型車／大型車／特大車。英語（ordinary等）も可"],
               ["departure", "任意", "出発日時（例：2026-12-20 10:00）。省略時は現在時刻。深夜・休日割引の判定に使います"],
-              ["details", "任意", "fullを付けると道路ごとの内訳（breakdown）と通過IC一覧（passed）も返します"],
+              ["details", "任意", "fullを付けると道路ごとの内訳（breakdown）、通過IC一覧（passed、座標つき）、通過ICの座標列（geometry）も返します"],
             ]}
           />
           <p className="font-bold text-slate-900">レスポンス例（東京駅→大阪駅・普通車・2026-12-20 10:00出発）</p>

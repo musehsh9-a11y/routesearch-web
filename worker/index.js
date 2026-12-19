@@ -240,7 +240,20 @@ async function friendlyFare(url, env) {
   }
   if (q.get("details") === "full") {
     body.breakdown = legs.flatMap((l) => l.breakdown ?? [])
-    body.passed = legs.flatMap((l) => l.passed ?? [])
+    const nodes = await loadIcNodes(url, env)
+    const byId = new Map(nodes.map((n) => [n.node_id, n]))
+    body.passed = legs.flatMap((l) => l.passed ?? []).map((entry) => {
+      const node = byId.get(entry.node_id)
+      return {
+        ...entry,
+        lat: node?.lat ?? null,
+        lon: node?.lon ?? null,
+      }
+    })
+    // 通過ICの座標列（地図表示用の概形。道路形状そのものではない）
+    body.geometry = body.passed
+      .filter((entry) => entry.lat != null && entry.lon != null)
+      .map((entry) => [entry.lat, entry.lon])
   }
   return Response.json(body)
 }
