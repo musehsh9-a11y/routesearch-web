@@ -1,0 +1,42 @@
+name: Add Resend DNS records
+on:
+  workflow_dispatch:
+jobs:
+  dns:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Create DNS records
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          tok=os.environ['CLOUDFLARE_API_TOKEN']
+          def api(method, path, body=None):
+              req=urllib.request.Request('https://api.cloudflare.com/client/v4'+path,
+                  method=method,
+                  headers={'Authorization':'Bearer '+tok,'Content-Type':'application/json'},
+                  data=json.dumps(body).encode() if body else None)
+              try:
+                  with urllib.request.urlopen(req) as r:
+                      return json.load(r)
+              except urllib.error.HTTPError as e:
+                  return json.load(e)
+          z=api('GET','/zones?name=kosoku-ryokin.com')
+          print('zones success', z.get('success'), z.get('errors'))
+          zid=z['result'][0]['id']
+          records=[
+            {'type':'TXT','name':'resend._domainkey','content':'p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDMDon/1Aexz82+pdIqAzjYMbx/jiXzpuC1Aod17ppCLsEoVpPirqaKX+VNMLqOu1o33X+az1W4O2RrfqPwJHEbzG0rL8Tryao5A8cgl1rimmXtUV7rHa3cOTftu7xLeCnOc2UouzQd7APskK8/oFSuNZcZcc96Uqsp1Nc0toqnoQIDAQAB','ttl':1},
+            {'type':'CNAME','name':'rsend','content':'rsend-apne1.forge.rmta.net','ttl':1,'proxied':False},
+            {'type':'CNAME','name':'send','content':'send.forge.rmta.net','ttl':1,'proxied':False},
+            {'type':'TXT','name':'_dmarc','content':'v=DMARC1; p=none;','ttl':1},
+          ]
+          for rec in records:
+              existing=api('GET', f"/zones/{zid}/dns_records?type={rec['type']}&name={rec['name']}.kosoku-ryokin.com")
+              if existing.get('result'):
+                  print(rec['type'], rec['name'], 'already exists')
+                  continue
+              r=api('POST', f'/zones/{zid}/dns_records', rec)
+              print(rec['type'], rec['name'], 'created' if r.get('success') else r.get('errors'))
+          PY
