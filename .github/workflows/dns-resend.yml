@@ -23,9 +23,10 @@ jobs:
                       return json.load(r)
               except urllib.error.HTTPError as e:
                   return json.load(e)
-          z=api('GET','/zones?name=kosoku-ryokin.com')
+          z=api('GET','/zones?per_page=50')
+          print('zones:', [(x['name'],x['id']) for x in z.get('result') or []])
           print('zones success', z.get('success'), z.get('errors'))
-          zid=z['result'][0]['id']
+          zid=[x['id'] for x in z['result'] if x['name']=='kosoku-ryokin.com'][0]
           records=[
             {'type':'TXT','name':'resend._domainkey','content':'p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDMDon/1Aexz82+pdIqAzjYMbx/jiXzpuC1Aod17ppCLsEoVpPirqaKX+VNMLqOu1o33X+az1W4O2RrfqPwJHEbzG0rL8Tryao5A8cgl1rimmXtUV7rHa3cOTftu7xLeCnOc2UouzQd7APskK8/oFSuNZcZcc96Uqsp1Nc0toqnoQIDAQAB','ttl':1},
             {'type':'CNAME','name':'rsend','content':'rsend-apne1.forge.rmta.net','ttl':1,'proxied':False},
