@@ -19,8 +19,14 @@
       "service": "routesearch-gateway"
     }
   ],
-  // API販売基盤のD1バインディングは、D1作成後にここへ追加する（手順: ~/workspace/api-sales/STRIPE_SETUP.md）。
-  // 未追加の間、販売系エンドポイントは503を返し既存サイトに影響しない。
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "routesearch-billing",
+      "database_id": "4538e7ac-dcb4-47f6-8eb2-b5ebf46d59ad",
+      "migrations_dir": "migrations"
+    }
+  ],
   "vars": {
     // test | live。live切替時は Price ID も本番のものに差し替える
     "STRIPE_MODE": "test",
