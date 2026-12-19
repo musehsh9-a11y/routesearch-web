@@ -77,7 +77,7 @@ export default function DevelopersPage() {
             高速料金API
           </h1>
           <p className="max-w-3xl">
-            出発IC・到着IC・車種・出発日時を渡すだけで、高速道路のETC料金、通常料金、
+            出発地と目的地の緯度経度を渡すだけで、高速道路のETC料金、通常料金、
             深夜割引、休日割引、距離、経路内訳をJSONで返すAPIです。
             本サイトとiPhoneアプリ「高速料金計算」で使っている計算エンジンを、
             そのまま外部サービスから呼べる形で提供する予定です。
@@ -97,7 +97,7 @@ export default function DevelopersPage() {
             </a>
           </div>
           <pre className="overflow-x-auto rounded-lg bg-[#0f2a52] p-4 text-xs leading-relaxed text-slate-100">
-            {`curl "https://api.kosoku-ryokin.com/v1/fare?from=TOMEI-01&to=TOMEI-30&class=ordinary&departure=2026-12-20T10:00:00%2B09:00" \\
+            {`curl "https://api.kosoku-ryokin.com/v1/fare?from=35.6812,139.7671&to=34.7025,135.4959" \\
   -H "Authorization: Bearer kr_live_..."`}
           </pre>
           <p className="text-xs text-slate-500">

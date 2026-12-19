@@ -1,1 +1,363 @@
-{"components":{"schemas":{"FareResponse":{"properties":{"applied":{"properties":{"basis":{"description":"適用根拠（通常・深夜・休日）","type":"string"},"etc":{"description":"出発日時に実際に適用されるETC料金（円）","type":["integer","null"]}},"type":"object"},"breakdown":{"items":{"properties":{"company_id":{"type":"string"},"fare_share":{"type":"integer"},"km":{"type":"number"},"route_id":{"type":"string"},"route_name":{"type":"string"}},"type":"object"},"type":"array"},"class":{"example":"ordinary","type":"string"},"conditions":{"properties":{"departure":{"type":["string","null"]},"is_holiday":{"type":"boolean"},"is_midnight_window":{"type":"boolean"}},"type":"object"},"data_version":{"example":"2026-12-17.59","type":"string"},"distance_km":{"description":"走行距離（km）","example":317.7,"type":["number","null"]},"fares":{"properties":{"etc":{"description":"ETC料金（円）","type":["integer","null"]},"holiday":{"description":"休日割引適用時のETC料金（円）","type":["integer","null"]},"midnight":{"description":"深夜割引適用時のETC料金（円）","type":["integer","null"]},"normal":{"description":"通常料金（円）","type":["integer","null"]}},"type":"object"},"from":{"$ref":"#/components/schemas/Node"},"passed":{"items":{"properties":{"name":{"type":"string"},"node_id":{"type":"string"}},"type":"object"},"type":"array"},"to":{"$ref":"#/components/schemas/Node"}},"type":"object"},"Node":{"properties":{"company":{"example":"NEXCO_CENTRAL","type":"string"},"kind":{"example":"ic","type":"string"},"lat":{"type":["number","null"]},"lon":{"type":["number","null"]},"name":{"example":"東京","type":"string"},"node_id":{"example":"TOMEI-01","type":"string"},"route":{"example":"TOMEI","type":"string"},"route_name":{"example":"東名高速道路","type":"string"}},"type":"object"}},"securitySchemes":{"bearerAuth":{"description":"APIキー（kr_live_… / kr_test_…）","scheme":"bearer","type":"http"}}},"info":{"contact":{"url":"https://kosoku-ryokin.com/developers/"},"description":"出発IC・到着IC・車種・出発日時から高速道路のETC料金・通常料金・深夜割引・休日割引、距離、経路内訳を返すAPI。提供準備中のため仕様は変更される場合があります。料金は各道路事業者が公表する料金データをもとに算出した目安です。","title":"高速料金API","version":"0.1.0"},"openapi":"3.1.0","paths":{"/fare":{"get":{"description":"出発ICから到着ICまでの高速料金・距離・経路内訳を返します。","operationId":"getFare","parameters":[{"description":"出発ICのnode_id（IC検索で取得）","example":"TOMEI-01","in":"query","name":"from","required":true,"schema":{"type":"string"}},{"description":"到着ICのnode_id","example":"TOMEI-30","in":"query","name":"to","required":true,"schema":{"type":"string"}},{"description":"車種","in":"query","name":"class","required":false,"schema":{"default":"ordinary","enum":["light","ordinary","medium","large","extra_large"],"type":"string"}},{"description":"出発日時（ISO 8601）。深夜・休日割引の適用判定に使います。省略時は割引判定なし","example":"2026-12-20T10:00:00+09:00","in":"query","name":"departure","required":false,"schema":{"format":"date-time","type":"string"}}],"responses":{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/FareResponse"}}},"description":"料金計算結果"},"400":{"description":"パラメータ不正"},"401":{"description":"APIキーがない、または無効"},"403":{"description":"契約停止中、またはプラン上限到達"},"404":{"description":"区間の料金データが見つからない"},"429":{"description":"レート制限超過"},"500":{"description":"サーバー側のエラー（課金対象外）"}},"summary":"料金計算"}},"/nodes":{"get":{"description":"IC名の一部から候補を検索し、料金計算に使うnode_idを取得します。","operationId":"searchNodes","parameters":[{"description":"検索文字列（IC名の一部）","example":"名古屋","in":"query","name":"q","required":true,"schema":{"type":"string"}}],"responses":{"200":{"content":{"application/json":{"schema":{"items":{"$ref":"#/components/schemas/Node"},"type":"array"}}},"description":"IC候補の配列"},"400":{"description":"パラメータ不正"},"401":{"description":"APIキーがない、または無効"},"429":{"description":"レート制限超過"},"500":{"description":"サーバー側のエラー（課金対象外）"}},"summary":"IC検索"}}},"security":[{"bearerAuth":[]}],"servers":[{"description":"提供予定の本番エンドポイント","url":"https://api.kosoku-ryokin.com/v1"}]}
+{
+  "components": {
+    "schemas": {
+      "FareResponse": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "$ref": "#/components/schemas/ResolvedPoint"
+          },
+          "via": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResolvedPoint"
+            }
+          },
+          "to": {
+            "$ref": "#/components/schemas/ResolvedPoint"
+          },
+          "vehicle_class": {
+            "type": "string",
+            "example": "ordinary"
+          },
+          "departure": {
+            "type": "string",
+            "example": "2026-12-20T10:00:00+09:00"
+          },
+          "distance_km": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "example": 510.9
+          },
+          "duration_min": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "example": 365
+          },
+          "toll": {
+            "type": "object",
+            "properties": {
+              "normal": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "etc": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "midnight": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "holiday": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "applied": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "出発日時に実際に適用されるETC料金（円）"
+              },
+              "discount": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "適用された割引名（深夜割引／休日割引）"
+              }
+            }
+          },
+          "route": {
+            "type": "string",
+            "example": "首都高速道路 → 東名高速道路 → 新東名高速道路"
+          },
+          "data_version": {
+            "type": "string",
+            "example": "2026-12-17.59"
+          },
+          "breakdown": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "passed": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "Node": {
+        "properties": {
+          "company": {
+            "example": "NEXCO_CENTRAL",
+            "type": "string"
+          },
+          "kind": {
+            "example": "ic",
+            "type": "string"
+          },
+          "lat": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "lon": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "name": {
+            "example": "東京",
+            "type": "string"
+          },
+          "node_id": {
+            "example": "TOMEI-01",
+            "type": "string"
+          },
+          "route": {
+            "example": "TOMEI",
+            "type": "string"
+          },
+          "route_name": {
+            "example": "東名高速道路",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ResolvedPoint": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "example": "35.6812,139.7671"
+          },
+          "ic": {
+            "type": "object",
+            "properties": {
+              "node_id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "route_name": {
+                "type": "string"
+              }
+            }
+          },
+          "distance_to_ic_km": {
+            "type": "number",
+            "example": 0.2
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "description": "APIキー（kr_live_… / kr_test_…）",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "contact": {
+      "url": "https://kosoku-ryokin.com/developers/"
+    },
+    "description": "出発IC・到着IC・車種・出発日時から高速道路のETC料金・通常料金・深夜割引・休日割引、距離、経路内訳を返すAPI。提供準備中のため仕様は変更される場合があります。料金は各道路事業者が公表する料金データをもとに算出した目安です。",
+    "title": "高速料金API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/fare": {
+      "get": {
+        "description": "出発地と目的地の緯度経度（またはIC名・node_id）から、最寄りICを自動解決して高速料金・距離・所要時間を返します。",
+        "operationId": "getFare",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "description": "出発地。緯度経度、IC名、node_idのいずれか",
+            "schema": {
+              "type": "string"
+            },
+            "example": "35.6812,139.7671"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "description": "目的地。形式はfromと同じ",
+            "schema": {
+              "type": "string"
+            },
+            "example": "34.7025,135.4959"
+          },
+          {
+            "name": "via",
+            "in": "query",
+            "required": false,
+            "description": "経由地。複数はセミコロン区切り",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicle",
+            "in": "query",
+            "required": false,
+            "description": "車種",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "軽自動車",
+                "普通車",
+                "中型車",
+                "大型車",
+                "特大車",
+                "light",
+                "ordinary",
+                "medium",
+                "large",
+                "extra_large"
+              ],
+              "default": "普通車"
+            }
+          },
+          {
+            "name": "departure",
+            "in": "query",
+            "required": false,
+            "description": "出発日時（2026-12-20 10:00形式またはISO 8601）。省略時は現在時刻",
+            "schema": {
+              "type": "string"
+            },
+            "example": "2026-12-20 10:00"
+          },
+          {
+            "name": "details",
+            "in": "query",
+            "required": false,
+            "description": "fullで内訳と通過IC一覧も返す",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "full"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FareResponse"
+                }
+              }
+            },
+            "description": "料金計算結果"
+          },
+          "400": {
+            "description": "パラメータ不正"
+          },
+          "401": {
+            "description": "APIキーがない、または無効"
+          },
+          "403": {
+            "description": "契約停止中、またはプラン上限到達"
+          },
+          "404": {
+            "description": "区間の料金データが見つからない"
+          },
+          "429": {
+            "description": "レート制限超過"
+          },
+          "500": {
+            "description": "サーバー側のエラー（課金対象外）"
+          }
+        },
+        "summary": "料金計算（緯度経度・IC名・node_id）"
+      }
+    },
+    "/nodes": {
+      "get": {
+        "description": "IC名の一部から候補を検索し、料金計算に使うnode_idを取得します。",
+        "operationId": "searchNodes",
+        "parameters": [
+          {
+            "description": "検索文字列（IC名の一部）",
+            "example": "名古屋",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Node"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "IC候補の配列"
+          },
+          "400": {
+            "description": "パラメータ不正"
+          },
+          "401": {
+            "description": "APIキーがない、または無効"
+          },
+          "429": {
+            "description": "レート制限超過"
+          },
+          "500": {
+            "description": "サーバー側のエラー（課金対象外）"
+          }
+        },
+        "summary": "IC検索"
+      }
+    }
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "servers": [
+    {
+      "description": "提供予定の本番エンドポイント",
+      "url": "https://api.kosoku-ryokin.com/v1"
+    }
+  ]
+}

@@ -100,51 +100,65 @@ export default function ApiDocsPage() {
 
         <section className="flex flex-col gap-4">
           <H2>料金計算 GET /v1/fare</H2>
-          <p>出発ICから到着ICまでの高速料金・距離・経路内訳を返します。</p>
+          <p>
+            出発地と目的地の<strong>緯度経度</strong>を渡すだけで、最寄りICを自動で解決して
+            高速料金・距離・所要時間を返します。IC名（例：東京）やnode_idでも指定できます。
+          </p>
+          <Code>{`curl "https://api.kosoku-ryokin.com/v1/fare?from=35.6812,139.7671&to=34.7025,135.4959" \\
+  -H "Authorization: Bearer kr_live_..."`}</Code>
           <Table
             head={["パラメータ", "必須", "説明"]}
             rows={[
-              ["from", "必須", "出発ICのnode_id（IC検索で取得）"],
-              ["to", "必須", "到着ICのnode_id"],
-              ["class", "任意", "車種。light（軽自動車）/ ordinary（普通車・既定）/ medium（中型車）/ large（大型車）/ extra_large（特大車）"],
-              ["departure", "任意", "出発日時（ISO 8601、例 2026-12-20T10:00:00+09:00）。深夜・休日割引の適用判定に使います。省略時は割引判定なし"],
+              ["from", "必須", "出発地。緯度経度（35.6812,139.7671）、IC名（東京）、node_id（TOMEI-01）のいずれか"],
+              ["to", "必須", "目的地。形式はfromと同じ"],
+              ["via", "任意", "経由地。複数はセミコロン区切り（例：35.1709,136.8815;34.9560,135.7515）"],
+              ["vehicle", "任意", "車種。軽自動車／普通車（既定）／中型車／大型車／特大車。英語（ordinary等）も可"],
+              ["departure", "任意", "出発日時（例：2026-12-20 10:00）。省略時は現在時刻。深夜・休日割引の判定に使います"],
+              ["details", "任意", "fullを付けると道路ごとの内訳（breakdown）と通過IC一覧（passed）も返します"],
             ]}
           />
-          <Code>{`curl "https://api.kosoku-ryokin.com/v1/fare?from=TOMEI-01&to=TOMEI-30&class=ordinary&departure=2026-12-20T10:00:00%2B09:00" \\
-  -H "Authorization: Bearer kr_live_..."`}</Code>
-          <p className="font-bold text-slate-900">レスポンス例（東京IC→名古屋IC・普通車）</p>
+          <p className="font-bold text-slate-900">レスポンス例（東京駅→大阪駅・普通車・2026-12-20 10:00出発）</p>
           <Code>{`{
-  "from": { "node_id": "TOMEI-01", "name": "東京", "route": "TOMEI", "company": "NEXCO_CENTRAL" },
-  "to":   { "node_id": "TOMEI-30", "name": "名古屋", "route": "TOMEI", "company": "NEXCO_CENTRAL" },
-  "class": "ordinary",
-  "distance_km": 317.7,
-  "fares": { "normal": 7310, "etc": 7310, "midnight": 5120, "holiday": 5400 },
-  "conditions": { "departure": "2026-12-20T10:00:00+09:00", "is_holiday": true, "is_midnight_window": false },
-  "applied": { "etc": 5400, "basis": "holiday" },
-  "breakdown": [
-    { "route_id": "TOMEI", "route_name": "東名高速道路", "company_id": "NEXCO_CENTRAL", "km": 142.9, "fare_share": 3460 },
-    { "route_id": "SHIN_TOMEI", "route_name": "新東名高速道路", "company_id": "NEXCO_CENTRAL", "km": 166.4, "fare_share": 3740 },
-    { "route_id": "ISEWANGAN", "route_name": "伊勢湾岸道", "company_id": "NEXCO_CENTRAL", "km": 5.0, "fare_share": 110 }
-  ],
-  "passed": [ { "node_id": "TOMEI-01", "name": "東京" }, { "node_id": "TOMEI-02", "name": "東名川崎" } ],
+  "from": {
+    "input": "35.6812,139.7671",
+    "ic": { "node_id": "STN-013", "name": "八重洲", "route_name": "八重洲線" },
+    "distance_to_ic_km": 0.2
+  },
+  "to": {
+    "input": "34.7025,135.4959",
+    "ic": { "node_id": "HSN-102", "name": "梅田", "route_name": "11号池田線" },
+    "distance_to_ic_km": 0.8
+  },
+  "vehicle_class": "ordinary",
+  "departure": "2026-12-20T10:00:00+09:00",
+  "distance_km": 510.9,
+  "duration_min": 365,
+  "toll": {
+    "normal": 14560,
+    "etc": 13040,
+    "midnight": 9370,
+    "holiday": null,
+    "applied": 13040,
+    "discount": null
+  },
+  "route": "首都高速道路 → 東名高速道路 → 新東名高速道路 → 伊勢湾岸道 → …",
   "data_version": "2026-12-17.59"
 }`}</Code>
           <Table
             head={["フィールド", "説明"]}
             rows={[
-              ["distance_km", "走行距離（km）。取得できない場合はnull"],
-              ["fares.normal / etc", "通常料金／ETC料金（円）。算出できない場合はnull"],
-              ["fares.midnight / holiday", "深夜割引／休日割引を適用した場合のETC料金（円）。対象外の場合はnull"],
-              ["conditions", "出発日時の判定結果（休日か、深夜割引の時間帯か）"],
-              ["applied.etc / basis", "出発日時に実際に適用されるETC料金と、その根拠（通常・深夜・休日のいずれか）"],
-              ["breakdown", "道路ごとの距離と料金配分"],
-              ["passed", "通過ICの一覧"],
+              ["from / to", "入力値、解決された最寄りIC、そこまでの直線距離（km）"],
+              ["distance_km / duration_min", "高速道路の走行距離と所要時間の目安"],
+              ["toll.normal / etc", "通常料金／ETC料金（円）。算出できない場合はnull"],
+              ["toll.midnight / holiday", "深夜割引／休日割引を適用した場合のETC料金（円）。対象外の場合はnull"],
+              ["toll.applied / discount", "出発日時に実際に適用されるETC料金と、適用された割引名（なければnull）"],
+              ["route", "経路の道路名の並び"],
               ["data_version", "料金データの版。改定時はこの値が変わります"],
             ]}
           />
           <p className="text-xs text-slate-500">
-            ※レスポンス例は2026-12-19時点の実データ（通過ICは先頭2件のみ表示）。実際の値は区間・日時・料金改定で変わります。
-            経由地がある場合は、区間ごとに分けて呼び出して合計してください。
+            ※レスポンス例は2026-12-19時点の実データ（routeは途中まで表示）。実際の値は区間・日時・料金改定で変わります。
+            同名のICが離れた場所に複数ある場合は、候補一覧つきの400エラーを返します。その場合は緯度経度かnode_idで指定してください。
           </p>
         </section>
 
@@ -193,15 +207,13 @@ export default function ApiDocsPage() {
           <Code>{`const res = await fetch(
   "https://api.kosoku-ryokin.com/v1/fare?" +
     new URLSearchParams({
-      from: "TOMEI-01",
-      to: "TOMEI-30",
-      class: "ordinary",
-      departure: "2026-12-20T10:00:00+09:00",
+      from: "35.6812,139.7671", // 東京駅
+      to: "34.7025,135.4959", // 大阪駅
     }),
   { headers: { Authorization: \`Bearer \${process.env.KOSOKU_API_KEY}\` } },
 )
 const data = await res.json()
-console.log(data.applied.etc) // 適用ETC料金（円）`}</Code>
+console.log(data.toll.applied) // 適用ETC料金（円）`}</Code>
           <p>
             料金プランと提供開始時期については
             <Link href="/developers/" className="font-bold text-primary hover:underline">

@@ -2,32 +2,16 @@
 
 import { useMemo, useState } from "react"
 
-const PRESETS = [
-  { node_id: "TOMEI-01", name: "東京" },
-  { node_id: "TOMEI-05", name: "厚木" },
-  { node_id: "TOMEI-13", name: "静岡" },
-  { node_id: "TOMEI-21", name: "浜松" },
-  { node_id: "TOMEI-30", name: "名古屋" },
-  { node_id: "TWN-KANSAI-04", name: "京都南" },
-  { node_id: "KINKI-10", name: "東大阪南" },
-  { node_id: "TWN-KANSAI-18", name: "神戸西" },
-  { node_id: "TEN-TOHOKU01-21", name: "仙台宮城" },
-  { node_id: "TOHOKU-14", name: "宇都宮" },
-  { node_id: "KANETSU-02", name: "高崎" },
-  { node_id: "HOKURIKU-09", name: "金沢西" },
-  { node_id: "TWN-HIROSHIMA-13", name: "広島" },
-  { node_id: "TWN-KYUSHU_KITA-17", name: "福岡" },
-  { node_id: "TWN-KYUSHU_CHUO-08", name: "熊本" },
-  { node_id: "DOO-23", name: "札幌南" },
+const PLACES = [
+  { name: "東京駅", coord: "35.6812,139.7671" },
+  { name: "名古屋駅", coord: "35.1709,136.8815" },
+  { name: "大阪駅", coord: "34.7025,135.4959" },
+  { name: "仙台駅", coord: "38.2601,140.8824" },
+  { name: "福岡空港", coord: "33.5859,130.4507" },
+  { name: "札幌駅", coord: "43.0687,141.3508" },
 ]
 
-const CLASSES = [
-  { value: "light", label: "軽自動車" },
-  { value: "ordinary", label: "普通車" },
-  { value: "medium", label: "中型車" },
-  { value: "large", label: "大型車" },
-  { value: "extra_large", label: "特大車" },
-]
+const CLASSES = ["軽自動車", "普通車", "中型車", "大型車", "特大車"]
 
 type RunResult = {
   status: number
@@ -40,21 +24,20 @@ const inputClass =
 const labelClass = "flex flex-col gap-1 text-xs font-bold text-slate-600"
 
 export function ApiPlayground() {
-  const [from, setFrom] = useState("TOMEI-01")
-  const [to, setTo] = useState("TOMEI-30")
-  const [vehicleClass, setVehicleClass] = useState("ordinary")
+  const [from, setFrom] = useState("35.6812,139.7671")
+  const [to, setTo] = useState("34.7025,135.4959")
+  const [vehicleClass, setVehicleClass] = useState("普通車")
   const [departure, setDeparture] = useState("2026-12-20T10:00")
   const [query, setQuery] = useState("名古屋")
   const [busy, setBusy] = useState<string | null>(null)
   const [fareResult, setFareResult] = useState<RunResult | null>(null)
   const [nodesResult, setNodesResult] = useState<RunResult | null>(null)
 
-  const departureIso = departure ? `${departure}:00+09:00` : ""
   const fareParams = useMemo(() => {
-    const p = new URLSearchParams({ from, to, class: vehicleClass })
-    if (departureIso) p.set("departure", departureIso)
+    const p = new URLSearchParams({ from, to, vehicle: vehicleClass })
+    if (departure) p.set("departure", departure.replace("T", " "))
     return p.toString()
-  }, [from, to, vehicleClass, departureIso])
+  }, [from, to, vehicleClass, departure])
 
   async function run(kind: "fare" | "nodes") {
     setBusy(kind)
@@ -106,35 +89,37 @@ export function ApiPlayground() {
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className={labelClass}>
-            from（出発IC）
-            <select className={inputClass} value={from} onChange={(e) => setFrom(e.target.value)}>
-              {PRESETS.map((p) => (
-                <option key={p.node_id} value={p.node_id}>
-                  {p.name}（{p.node_id}）
-                </option>
+            from（出発地の緯度経度、またはIC名）
+            <input className={inputClass} value={from} onChange={(e) => setFrom(e.target.value)} />
+            <span className="flex flex-wrap gap-1">
+              {PLACES.map((p) => (
+                <button key={p.name} type="button" onClick={() => setFrom(p.coord)} className="rounded-full border border-slate-300 px-2 py-0.5 text-[11px] font-normal text-slate-600 hover:bg-slate-100">
+                  {p.name}
+                </button>
               ))}
-            </select>
+            </span>
           </label>
           <label className={labelClass}>
-            to（到着IC）
-            <select className={inputClass} value={to} onChange={(e) => setTo(e.target.value)}>
-              {PRESETS.map((p) => (
-                <option key={p.node_id} value={p.node_id}>
-                  {p.name}（{p.node_id}）
-                </option>
+            to（目的地の緯度経度、またはIC名）
+            <input className={inputClass} value={to} onChange={(e) => setTo(e.target.value)} />
+            <span className="flex flex-wrap gap-1">
+              {PLACES.map((p) => (
+                <button key={p.name} type="button" onClick={() => setTo(p.coord)} className="rounded-full border border-slate-300 px-2 py-0.5 text-[11px] font-normal text-slate-600 hover:bg-slate-100">
+                  {p.name}
+                </button>
               ))}
-            </select>
+            </span>
           </label>
           <label className={labelClass}>
-            class（車種）
+            vehicle（車種）
             <select
               className={inputClass}
               value={vehicleClass}
               onChange={(e) => setVehicleClass(e.target.value)}
             >
               {CLASSES.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}（{c.value}）
+                <option key={c} value={c}>
+                  {c}
                 </option>
               ))}
             </select>
@@ -150,7 +135,7 @@ export function ApiPlayground() {
           </label>
         </div>
         <pre className="overflow-x-auto rounded-lg bg-slate-100 p-3 font-mono text-[11px] leading-relaxed text-slate-700">
-          {`curl "https://api.kosoku-ryokin.com/v1/fare?${fareParams.replace(/\+/g, "%2B")}" \\\n  -H "Authorization: Bearer <redacted>"`}
+          {`curl "https://api.kosoku-ryokin.com/v1/fare?${fareParams}" \\\n  -H "Authorization: Bearer <redacted>"`}
         </pre>
         <div>
           <button

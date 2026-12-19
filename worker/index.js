@@ -52,6 +52,210 @@ async function geocode(url) {
   return response
 }
 
+// ---------- フレンドリーAPI（緯度経度・IC名で叩ける形） ----------
+// 既存の計算機UIは node_id 形式で /api/fare を使うため、その形は従来どおり素通しする。
+// 緯度経度（"35.6812,139.7671"）・IC名・format=simple のときだけこちらで解決して平らなJSONを返す。
+let icNodesCache = null
+
+async function loadIcNodes(url, env) {
+  if (icNodesCache) return icNodesCache
+  const res = await env.ASSETS.fetch(new URL("/ic-nodes.json", url.origin).toString())
+  const rows = await res.json()
+  icNodesCache = rows.map(([node_id, name, route_name, kind, lat, lon]) => ({
+    node_id, name, route_name, kind, lat, lon,
+  }))
+  return icNodesCache
+}
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const rad = Math.PI / 180
+  const dLat = (lat2 - lat1) * rad
+  const dLon = (lon2 - lon1) * rad
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
+const COORD_RE = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/
+const NODE_ID_RE = /^[A-Z0-9]+(?:[-_][A-Z0-9]+)+$/
+
+function apiError(status, code, message, extra = {}) {
+  return Response.json({ error: { code, message, ...extra } }, { status })
+}
+
+// 入力（緯度経度 / IC名 / node_id）をICに解決する。失敗時は { error: Response }
+async function resolvePoint(input, url, env) {
+  const value = (input ?? "").trim()
+  if (!value) return { error: apiError(400, "missing_point", "from / to が必要です") }
+  const nodes = await loadIcNodes(url, env)
+  const coord = value.match(COORD_RE)
+  if (coord) {
+    const lat = Number(coord[1])
+    const lon = Number(coord[2])
+    if (lat < 20 || lat > 46 || lon < 122 || lon > 154) {
+      return { error: apiError(400, "invalid_coordinates", "緯度経度が日本の範囲外です") }
+    }
+    let best = null
+    let bestKm = Infinity
+    for (const n of nodes) {
+      if (n.lat == null || n.lon == null) continue
+      const km = haversineKm(lat, lon, n.lat, n.lon)
+      if (km < bestKm) { bestKm = km; best = n }
+    }
+    return { input: value, node: best, distanceKm: Math.round(bestKm * 10) / 10 }
+  }
+  if (NODE_ID_RE.test(value)) {
+    const node = nodes.find((n) => n.node_id === value)
+    if (node) return { input: value, node, distanceKm: 0 }
+    return { input: value, node: { node_id: value, name: value, route_name: "" }, distanceKm: 0 }
+  }
+  const exact = nodes.filter((n) => n.name === value)
+  const pool = exact.length > 0 ? exact : nodes.filter((n) => n.name.startsWith(value))
+  if (pool.length === 0) {
+    return { error: apiError(404, "ic_not_found", `ICが見つかりません: ${value}`) }
+  }
+  // 同名でも同じ場所（名古屋IC等）なら1つに絞れる。離れた同名ICがある場合は候補を返す。
+  const first = pool[0]
+  const far = pool.filter(
+    (n) => haversineKm(first.lat, first.lon, n.lat, n.lon) > 5,
+  )
+  if (far.length > 0) {
+    return {
+      error: apiError(400, "ambiguous_ic", `同名のICが複数あります: ${value}`, {
+        candidates: pool.slice(0, 10).map((n) => ({
+          node_id: n.node_id, name: n.name, route_name: n.route_name, lat: n.lat, lon: n.lon,
+        })),
+      }),
+    }
+  }
+  return { input: value, node: first, distanceKm: 0 }
+}
+
+const VEHICLE_MAP = {
+  light: "light", "軽自動車": "light", "軽": "light",
+  ordinary: "ordinary", "普通車": "ordinary", "普通": "ordinary",
+  medium: "medium", "中型車": "medium", "中型": "medium",
+  large: "large", "大型車": "large", "大型": "large",
+  extra_large: "extra_large", "特大車": "extra_large", "特大": "extra_large",
+}
+
+function parseDeparture(value) {
+  if (!value) {
+    // 既定は現在時刻（JST）
+    const now = new Date(Date.now() + 9 * 3600 * 1000)
+    return now.toISOString().replace(/\.\d{3}Z$/, "+09:00")
+  }
+  const m = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/)
+  if (m) return `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6] ?? "00"}+09:00`
+  return value.trim()
+}
+
+async function callGatewayFare(env, fromId, toId, vehicleClass, departure) {
+  const target = new URL(API_ORIGIN)
+  target.pathname = "/v1/fare"
+  target.search = new URLSearchParams({
+    from: fromId, to: toId, class: vehicleClass, departure,
+  }).toString()
+  const upstream = env.GATEWAY
+    ? await env.GATEWAY.fetch(target.toString(), { headers: { accept: "application/json" } })
+    : await fetch(target.toString(), { headers: { accept: "application/json" } })
+  const data = await upstream.json().catch(() => null)
+  return { status: upstream.status, data }
+}
+
+const DISCOUNT_LABEL = { holiday: "休日割引", midnight: "深夜割引" }
+
+async function friendlyFare(url, env) {
+  const q = url.searchParams
+  const vehicleRaw = q.get("vehicle") ?? q.get("class") ?? "ordinary"
+  const vehicleClass = VEHICLE_MAP[vehicleRaw]
+  if (!vehicleClass) {
+    return apiError(400, "invalid_vehicle", `車種が不正です: ${vehicleRaw}`, {
+      allowed: ["軽自動車", "普通車", "中型車", "大型車", "特大車"],
+    })
+  }
+  const departure = parseDeparture(q.get("departure"))
+  const viaInputs = (q.get("via") ?? "").split(";").map((v) => v.trim()).filter(Boolean)
+  const points = []
+  for (const input of [q.get("from"), ...viaInputs, q.get("to")]) {
+    const resolved = await resolvePoint(input, url, env)
+    if (resolved.error) return resolved.error
+    points.push(resolved)
+  }
+
+  const legs = []
+  for (let i = 0; i < points.length - 1; i++) {
+    const { status, data } = await callGatewayFare(
+      env, points[i].node.node_id, points[i + 1].node.node_id, vehicleClass, departure,
+    )
+    if (status !== 200 || !data) {
+      return apiError(
+        status === 404 ? 404 : 502,
+        status === 404 ? "route_not_found" : "upstream_error",
+        status === 404
+          ? `${points[i].node.name}ICから${points[i + 1].node.name}ICの料金データが見つかりません`
+          : "料金計算に失敗しました",
+      )
+    }
+    legs.push(data)
+  }
+
+  const sum = (fn) => {
+    const values = legs.map(fn)
+    return values.some((v) => v == null) ? null : values.reduce((a, b) => a + b, 0)
+  }
+  const distanceKm = sum((l) => l.distance_km)
+  const bases = [...new Set(legs.map((l) => l.applied?.basis).filter(Boolean))]
+  const routeNames = []
+  for (const leg of legs) {
+    for (const seg of leg.breakdown ?? []) {
+      if (routeNames[routeNames.length - 1] !== seg.route_name) routeNames.push(seg.route_name)
+    }
+  }
+  const pointView = (p) => ({
+    input: p.input,
+    ic: { node_id: p.node.node_id, name: p.node.name, route_name: p.node.route_name },
+    distance_to_ic_km: p.distanceKm,
+  })
+
+  const body = {
+    from: pointView(points[0]),
+    ...(points.length > 2 ? { via: points.slice(1, -1).map(pointView) } : {}),
+    to: pointView(points[points.length - 1]),
+    vehicle_class: vehicleClass,
+    departure,
+    distance_km: distanceKm == null ? null : Math.round(distanceKm * 10) / 10,
+    duration_min: distanceKm == null ? null : Math.round((distanceKm / 84) * 60),
+    toll: {
+      normal: sum((l) => l.fares?.normal),
+      etc: sum((l) => l.fares?.etc),
+      midnight: sum((l) => l.fares?.midnight),
+      holiday: sum((l) => l.fares?.holiday),
+      applied: sum((l) => l.applied?.etc),
+      discount: bases.length === 1 ? (DISCOUNT_LABEL[bases[0]] ?? null) : null,
+    },
+    route: routeNames.join(" → "),
+    data_version: legs[0].data_version ?? null,
+  }
+  if (q.get("details") === "full") {
+    body.breakdown = legs.flatMap((l) => l.breakdown ?? [])
+    body.passed = legs.flatMap((l) => l.passed ?? [])
+  }
+  return Response.json(body)
+}
+
+function isFriendlyFare(url) {
+  if (url.pathname !== "/api/fare") return false
+  const q = url.searchParams
+  if (q.get("format") === "simple" || q.has("via") || q.has("vehicle")) return true
+  const from = (q.get("from") ?? "").trim()
+  const to = (q.get("to") ?? "").trim()
+  // node_id 同士は従来形式（計算機UI用）として素通しする
+  return !(NODE_ID_RE.test(from) && NODE_ID_RE.test(to))
+}
+
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
@@ -67,6 +271,9 @@ export default {
     }
     if (url.pathname === "/api/geocode") {
       return geocode(url)
+    }
+    if (isFriendlyFare(url)) {
+      return friendlyFare(url, env)
     }
     if (url.pathname.startsWith("/api/")) {
       const target = new URL(API_ORIGIN)
