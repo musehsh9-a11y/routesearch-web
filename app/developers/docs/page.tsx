@@ -197,7 +197,7 @@ export default function ApiDocsPage() {
           <ul className="list-disc pl-5">
             <li>プランごとの月間リクエスト上限と分間レート制限は、<Link href="/developers/" className="font-bold text-primary hover:underline">料金プラン（案）</Link>をご覧ください。</li>
             <li>課金対象は、料金計算・IC検索へのリクエストのうち、正常応答（200）と区間なし（404）です。認証エラー・パラメータ不正・サーバーエラーは数えません。</li>
-            <li>上限到達時は既定で停止（403）し、超過課金を有効化した場合のみ従量で継続します。</li>
+            <li>上限到達時は停止（403）します。超過課金はProプランのみで、有効化した場合のみ従量で継続します。他のプランは超過分を請求しません。</li>
             <li>レスポンスヘッダーで当月の利用量と上限を返す予定です。</li>
           </ul>
         </section>
