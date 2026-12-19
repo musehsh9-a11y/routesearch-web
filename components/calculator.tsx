@@ -695,7 +695,7 @@ export function FareResult({
           高速料金（{VEHICLES.find((v) => v.value === vehicle)?.label ?? vehicle}）
         </h2>
         <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
-          <TabsList className="grid h-auto w-full grid-cols-3 gap-0 rounded-none bg-white p-0">
+          <TabsList className="grid h-auto w-full grid-cols-3 gap-0 rounded-none bg-white p-0 group-data-horizontal/tabs:h-auto">
             {fareTabs.map((t) => (
               <TabsTrigger
                 key={t.value}
@@ -708,11 +708,6 @@ export function FareResult({
             ))}
           </TabsList>
         </Tabs>
-        <div className="border-t border-slate-200 px-4 py-2.5 text-sm">
-          <a href="#breakdown" className="font-bold text-primary hover:underline">
-            料金内訳
-          </a>
-        </div>
       </section>
 
       {/* 区間・距離・時間（表形式） */}
