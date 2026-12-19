@@ -1,0 +1,26 @@
+name: Add MX records for email routing
+on:
+  workflow_dispatch:
+jobs:
+  mx:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+          tok=os.environ['CLOUDFLARE_API_TOKEN']; zid='6cb5a4538d63e22ea3c9ce8c1a3cec15'
+          def api(method, path, body=None):
+              req=urllib.request.Request('https://api.cloudflare.com/client/v4'+path, method=method,
+                  headers={'Authorization':'Bearer '+tok,'Content-Type':'application/json'},
+                  data=json.dumps(body).encode() if body else None)
+              try:
+                  with urllib.request.urlopen(req) as r: return json.load(r)
+              except urllib.error.HTTPError as e: return json.load(e)
+          for prio,host in [(86,'route1.mx.cloudflare.net'),(65,'route2.mx.cloudflare.net'),(44,'route3.mx.cloudflare.net')]:
+              r=api('POST', f'/zones/{zid}/dns_records', {'type':'MX','name':'kosoku-ryokin.com','content':host,'priority':prio,'ttl':1})
+              print(host, r.get('success'), r.get('errors'))
+          r=api('POST', f'/zones/{zid}/dns_records', {'type':'TXT','name':'kosoku-ryokin.com','content':'v=spf1 include:_spf.mx.cloudflare.net ~all','ttl':1})
+          print('spf', r.get('success'), r.get('errors'))
+          PY
