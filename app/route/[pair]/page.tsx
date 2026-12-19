@@ -110,7 +110,7 @@ export default async function PairPage({
     .slice(0, 12)
 
   return (
-    <div className="min-h-svh bg-neutral-100">
+    <div className="min-h-svh bg-[#f2f2f7]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
