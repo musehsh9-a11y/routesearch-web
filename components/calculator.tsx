@@ -298,7 +298,7 @@ function IcPicker({
   return (
     <div className="relative">
       <div className="flex items-start gap-3">
-        <span className={cn("mt-2.5 size-3 shrink-0 rounded-full ring-4 ring-primary/10", dotClass)} />
+        <span className={cn("mt-2.5 size-3 shrink-0 rounded-full ", dotClass)} />
         <div className="min-w-0 flex-1">
           <div className="text-xs font-bold tracking-wider text-muted-foreground">{label}</div>
           {value ? (
@@ -583,8 +583,8 @@ export default function Calculator() {
   return (
     <div className="flex flex-col gap-5">
       {/* 検索フォーム */}
-      <Card className="overflow-hidden shadow-lg shadow-primary/5">
-        <CardHeader className="border-b bg-primary/[0.04]">
+      <Card className="overflow-hidden shadow-sm">
+        <CardHeader className="border-b bg-white">
           <CardTitle className="flex items-center gap-2 text-lg">
             <Route className="text-primary" />
             高速料金を検索
@@ -819,8 +819,8 @@ export default function Calculator() {
       {/* 結果 */}
       {result && !loading && (
         <div ref={resultRef} className="scroll-mt-4">
-          <Card className="overflow-hidden shadow-lg shadow-primary/5">
-            <CardHeader className="gap-3 border-b bg-primary/[0.04]">
+          <Card className="overflow-hidden shadow-sm">
+            <CardHeader className="gap-3 border-b bg-white">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <CardTitle className="text-lg">計算結果</CardTitle>
@@ -855,7 +855,7 @@ export default function Calculator() {
               {/* From/To */}
               <div className="rounded-xl border p-4">
                 <div className="flex items-center gap-3">
-                  <span className="size-3 shrink-0 rounded-full bg-primary ring-4 ring-primary/10" />
+                  <span className="size-3 shrink-0 rounded-full bg-primary " />
                   <div className="min-w-0">
                     <div className="text-xs text-muted-foreground">出発</div>
                     <div className="truncate font-bold">{from?.placeName ?? from?.node.name}</div>
@@ -872,7 +872,7 @@ export default function Calculator() {
                   </div>
                 )}
                 <div className="flex items-center gap-3 pt-1">
-                  <span className="size-3 shrink-0 rounded-full bg-rose-500 ring-4 ring-rose-500/10" />
+                  <span className="size-3 shrink-0 rounded-full bg-rose-500 " />
                   <div className="min-w-0">
                     <div className="text-xs text-muted-foreground">到着</div>
                     <div className="truncate font-bold">{to?.placeName ?? to?.node.name}</div>
@@ -889,7 +889,7 @@ export default function Calculator() {
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-xl border-2 border-primary/20 bg-primary/[0.04] p-4">
+                <div className="rounded-xl border bg-white p-4">
                   <div className="text-xs font-bold text-muted-foreground">合計金額</div>
                   <div className="mt-1 text-3xl font-extrabold tabular-nums text-primary">
                     {yen(total)}
