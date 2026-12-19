@@ -11,7 +11,6 @@ import {
   MapPin,
   Plus,
   Search,
-  Share2,
   Trash2,
   X,
 } from "lucide-react"
@@ -466,13 +465,6 @@ function combine(a: FareResponse, b: FareResponse): FareResponse {
   }
 }
 
-const BASIS_LABEL: Record<string, string> = {
-  midnight: "深夜割引 30%OFF",
-  holiday: "休日割引 30%OFF",
-  etc_normal: "ETC通常料金",
-}
-
-
 // ---------- 結果ページへの遷移 ----------
 function placeParams(prefix: string, place: SelectedPlace, params: URLSearchParams) {
   params.set(`${prefix}Id`, place.node.node_id)
@@ -619,14 +611,6 @@ export function FareResult({
   const minutes =
     result?.distance_km != null ? Math.round((result.distance_km / 84) * 60) : null
 
-  async function share() {
-    if (!result) return
-    const text = `${from.placeName ?? from.node.name} → ${via ? `${via.placeName ?? via.node.name} → ` : ""}${to.placeName ?? to.node.name}\n高速料金（${tab === "normal" ? "通常" : "ETC"}）：${yen(toll)}\nガソリン代：${yen(gasoline)}\n合計：${yen(total)}\n距離：${kmText(result.distance_km)}`
-    try {
-      if (navigator.share) await navigator.share({ title: "高速料金計算", text })
-      else await navigator.clipboard.writeText(text)
-    } catch {}
-  }
 
   const departureLabel = (() => {
     const d = new Date(departure)
@@ -724,21 +708,10 @@ export function FareResult({
             ))}
           </TabsList>
         </Tabs>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-200 px-4 py-2.5 text-sm">
-          {tab !== "normal" && (
-            <Badge className="rounded">{BASIS_LABEL[result.applied.basis] ?? "ETC料金"}</Badge>
-          )}
+        <div className="border-t border-slate-200 px-4 py-2.5 text-sm">
           <a href="#breakdown" className="font-bold text-primary hover:underline">
             料金内訳
           </a>
-          <button
-            type="button"
-            onClick={share}
-            className="flex items-center gap-1 font-bold text-primary hover:underline"
-          >
-            <Share2 className="size-4" />
-            シェア
-          </button>
         </div>
       </section>
 
