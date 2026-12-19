@@ -29,9 +29,9 @@
   ],
   "vars": {
     // test | live。live切替時は Price ID も本番のものに差し替える
-    "STRIPE_MODE": "test",
-    "STRIPE_PRICE_STANDARD": "price_1UoPYABWKPaqubCURZ1ZMalO",
-    "STRIPE_PRICE_PRO": "price_1UoPYEBWKPaqubCUl1OaWJCN",
+    "STRIPE_MODE": "live",
+    "STRIPE_PRICE_STANDARD": "price_1UoPgTBBv7I6174fmkpYfc97",
+    "STRIPE_PRICE_PRO": "price_1UoPgTBBv7I6174fld6h6qQX",
     "MAIL_FROM": "高速料金API <noreply@kosoku-ryokin.com>"
   }
   // シークレット（wrangler secret put で登録、ここには書かない）:
