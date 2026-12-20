@@ -3,7 +3,8 @@
 //   <div data-kosoku-ryokin-widget></div>
 //   <script src="https://kosoku-ryokin.com/widget.js" async></script>
 // 任意で data-from / data-to に初期値を入れられる（地名 or IC名）。
-// 入力中は地名検索（/api/geocode）とIC名検索（/api/nodes）から候補を表示する。
+// 入力中はIC候補（ic-nodes.jsonを一度だけ取得してローカル検索、即時表示）と
+// 地名候補（/api/geocode、150msデバウンス後に後から追加）を表示する。
 (function () {
   "use strict";
   var script = document.currentScript;
@@ -84,10 +85,73 @@
     });
   }
 
-  // 予測検索の候補。IC名検索と地名検索を並行して叩き、ICを先に並べる。
-  // どちらかが失敗しても、取れた方だけ表示する。
-  function suggest(q) {
-    var ics = api("/api/nodes?q=" + encodeURIComponent(q))
+  // ---------- 予測検索 ----------
+  // IC候補はic-nodes.json（2,074件）を一度だけ取得してローカルで絞り込む。
+  // 取得は入力欄にフォーカスした時点で始める（使われない設置先ページに
+  // ダウンロードとリクエストを発生させないため）。取得に失敗した場合は
+  // 従来のIC名検索API（/api/nodes）にフォールバックする。
+  var icNodes = null;        // 取得済みIC一覧。未取得は null
+  var icNodesPromise = null; // 取得中のPromise（複数ウィジェット・入力欄で共有）
+  var icLoadFailedAt = 0;    // 取得失敗時刻。失敗直後は再試行しない
+
+  function loadIcNodes() {
+    if (icNodes) return Promise.resolve(true);
+    if (Date.now() - icLoadFailedAt < 60000) return Promise.resolve(false);
+    if (!icNodesPromise) {
+      icNodesPromise = fetch(ORIGIN + "/ic-nodes.json", {
+        headers: { accept: "application/json" },
+      })
+        .then(function (res) {
+          if (!res.ok) throw new Error("ic-nodes " + res.status);
+          return res.json();
+        })
+        .then(function (rows) {
+          icNodes = rows
+            .filter(function (r) { return r[1] && r[4] != null && r[5] != null; })
+            .map(function (r, i) {
+              return {
+                label: r[1] + "IC",
+                name: r[1],
+                sub: r[2] || "",
+                coord: r[4] + "," + r[5],
+                order: i,
+              };
+            });
+          return true;
+        })
+        .catch(function () {
+          icNodesPromise = null;
+          icLoadFailedAt = Date.now(); // 60秒は再試行せずAPIフォールバックを使う
+          return false;
+        });
+    }
+    return icNodesPromise;
+  }
+
+  // ローカルIC検索。完全一致→前方一致→部分一致、同じ順位では短い名前を先に。
+  function localIcSuggest(q) {
+    var key = q.replace(/(IC|ＩＣ)$/i, "");
+    if (!key) return [];
+    var hits = [];
+    for (var i = 0; i < icNodes.length; i++) {
+      var n = icNodes[i];
+      var rank = n.name === key ? 0
+        : n.name.indexOf(key) === 0 ? 1
+        : n.name.indexOf(key) >= 0 ? 2
+        : -1;
+      if (rank >= 0) hits.push({ rank: rank, node: n });
+    }
+    hits.sort(function (a, b) {
+      return a.rank - b.rank ||
+        a.node.name.length - b.node.name.length ||
+        a.node.order - b.node.order;
+    });
+    return hits.slice(0, 5).map(function (h) { return h.node; });
+  }
+
+  // ic-nodes.jsonが取れないときのフォールバック（従来のIC名検索API）。
+  function apiIcSuggest(q) {
+    return api("/api/nodes?q=" + encodeURIComponent(q))
       .then(function (r) {
         var nodes = (r.data && r.data.nodes) || [];
         return nodes.slice(0, 5).map(function (n) {
@@ -99,7 +163,11 @@
         });
       })
       .catch(function () { return []; });
-    var places = api("/api/geocode?q=" + encodeURIComponent(q))
+  }
+
+  // 地名候補（Nominatim経由）。IC候補を先に表示し、返ってきたら後から足す。
+  function placeSuggest(q) {
+    return api("/api/geocode?q=" + encodeURIComponent(q))
       .then(function (r) {
         var rows = (r.data && r.data.places) || [];
         return rows.slice(0, 5).map(function (p) {
@@ -111,14 +179,6 @@
         });
       })
       .catch(function () { return []; });
-    return Promise.all([ics, places]).then(function (both) {
-      var seen = {};
-      return both[0].concat(both[1]).filter(function (c) {
-        if (seen[c.label]) return false;
-        seen[c.label] = 1;
-        return true;
-      }).slice(0, 8);
-    });
   }
 
   function mount(el) {
@@ -154,16 +214,24 @@
         dropdown: dropdown,
         coord: null,      // 選択済み候補の "lat,lon"
         label: null,      // その候補の表示名
-        items: [],
+        items: [],        // 表示中の候補（IC＋地名を統合したもの）
+        icItems: [],
+        placeItems: [],
         active: -1,
-        timer: null,
+        timer: null,      // 地名候補のデバウンス
+        icTimer: null,    // APIフォールバック時のデバウンス
         seq: 0,
       };
 
       field.close = function () {
+        field.seq++; // 取得中の候補が後から表示されないようにする
+        clearTimeout(field.timer);
+        clearTimeout(field.icTimer);
         dropdown.hidden = true;
         dropdown.innerHTML = "";
         field.items = [];
+        field.icItems = [];
+        field.placeItems = [];
         field.active = -1;
       };
 
@@ -181,6 +249,15 @@
       };
 
       function render() {
+        // IC候補を先に、地名候補を後に並べる。同名でも路線・住所が違えば両方出す。
+        var seen = {};
+        field.items = field.icItems.concat(field.placeItems).filter(function (c) {
+          var key = c.label + "|" + (c.sub || "");
+          if (seen[key]) return false;
+          seen[key] = 1;
+          return true;
+        }).slice(0, 8);
+        if (field.active >= field.items.length) field.active = -1;
         dropdown.innerHTML = "";
         field.items.forEach(function (item, i) {
           var b = document.createElement("button");
@@ -210,31 +287,61 @@
         dropdown.hidden = field.items.length === 0;
       }
 
+      // 入力のたびにIC候補を即時表示し、地名候補は150ms後に取得して後から足す。
       function search() {
         var q = input.value.trim();
-        if (q.length < 2 || COORD_RE.test(q)) {
+        if (q.length < 1 || COORD_RE.test(q)) {
           field.close();
           return;
         }
         var seq = ++field.seq;
-        suggest(q).then(function (items) {
-          // 古い検索結果・入力が変わっていたら捨てる
-          if (seq !== field.seq || input.value.trim() !== q) return;
-          field.items = items;
-          field.active = -1;
+        clearTimeout(field.timer);
+        clearTimeout(field.icTimer);
+        field.placeItems = [];
+        field.active = -1;
+        if (icNodes) {
+          field.icItems = localIcSuggest(q);
           render();
-        });
+        } else {
+          // IC一覧がまだ無ければ取得し、届いた時点で（入力が同じなら）表示する
+          field.icItems = [];
+          render();
+          loadIcNodes().then(function (ok) {
+            if (seq !== field.seq || input.value.trim() !== q) return;
+            if (ok) {
+              field.icItems = localIcSuggest(q);
+              render();
+            } else {
+              // フォールバックAPIは連打しないよう50msだけ待つ
+              field.icTimer = setTimeout(function () {
+                apiIcSuggest(q).then(function (items) {
+                  if (seq !== field.seq || input.value.trim() !== q) return;
+                  field.icItems = items;
+                  render();
+                });
+              }, 50);
+            }
+          });
+        }
+        if (q.length >= 2) {
+          field.timer = setTimeout(function () {
+            placeSuggest(q).then(function (items) {
+              // 古い検索結果・入力が変わっていたら捨てる
+              if (seq !== field.seq || input.value.trim() !== q) return;
+              field.placeItems = items;
+              render();
+            });
+          }, 150);
+        }
       }
 
+      // フォーカスした時点でIC一覧の取得を始めておく
+      input.addEventListener("focus", function () { loadIcNodes(); });
       input.addEventListener("input", function (e) {
         if (e.isComposing) return;
-        clearTimeout(field.timer);
-        field.timer = setTimeout(search, 300);
+        search();
       });
-      input.addEventListener("compositionend", function () {
-        clearTimeout(field.timer);
-        field.timer = setTimeout(search, 300);
-      });
+      input.addEventListener("compositionend", search);
       input.addEventListener("keydown", function (e) {
         if (e.isComposing) return;
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {

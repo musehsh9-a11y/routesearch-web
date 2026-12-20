@@ -347,6 +347,15 @@ export default {
       // ウィジェットの予測検索（IC名候補）が他サイトから叩く
       return url.pathname === "/api/nodes" ? withCors(response) : response
     }
+    if (url.pathname === "/ic-nodes.json") {
+      // ウィジェットがIC候補のローカル検索用に他サイトから取得する。
+      // 更新頻度が低いので1時間キャッシュさせる。
+      const response = await env.ASSETS.fetch(request)
+      const headers = new Headers(response.headers)
+      headers.set("access-control-allow-origin", "*")
+      headers.set("cache-control", "public, max-age=3600")
+      return new Response(response.body, { status: response.status, headers })
+    }
     return env.ASSETS.fetch(request)
   },
 }
