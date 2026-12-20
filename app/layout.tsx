@@ -10,7 +10,7 @@ import { ClickTracking } from "@/components/click-tracking"
 const notoSansJp = Noto_Sans_JP({
   subsets: ["latin"],
   variable: "--font-sans",
-  weight: ["400", "700"],
+  weight: ["400", "500", "700", "800"],
 })
 
 export const SITE_URL = "https://kosoku-ryokin.com"
