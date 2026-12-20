@@ -340,10 +340,12 @@ export default {
           })
       const headers = new Headers(upstream.headers)
       headers.delete("set-cookie")
-      return new Response(upstream.body, {
+      const response = new Response(upstream.body, {
         status: upstream.status,
         headers,
       })
+      // ウィジェットの予測検索（IC名候補）が他サイトから叩く
+      return url.pathname === "/api/nodes" ? withCors(response) : response
     }
     return env.ASSETS.fetch(request)
   },

@@ -3,6 +3,7 @@
 //   <div data-kosoku-ryokin-widget></div>
 //   <script src="https://kosoku-ryokin.com/widget.js" async></script>
 // 任意で data-from / data-to に初期値を入れられる（地名 or IC名）。
+// 入力中は地名検索（/api/geocode）とIC名検索（/api/nodes）から候補を表示する。
 (function () {
   "use strict";
   var script = document.currentScript;
@@ -16,10 +17,17 @@
     ".box{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px;box-sizing:border-box}",
     ".title{font-size:14px;font-weight:800;color:#0f2a52;margin:0 0 10px}",
     "label{display:block;font-size:12px;font-weight:700;color:#475569;margin:8px 0 4px}",
+    ".field{position:relative}",
     "input{width:100%;box-sizing:border-box;padding:9px 10px;font-size:16px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#1e293b}",
     "input:focus{outline:2px solid #2563eb;outline-offset:0;border-color:#2563eb}",
-    "button{width:100%;margin-top:12px;padding:10px;font-size:15px;font-weight:800;color:#fff;background:#2563eb;border:0;border-radius:8px;cursor:pointer}",
-    "button:disabled{background:#93c5fd;cursor:default}",
+    ".suggest{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:10;background:#fff;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 8px 24px rgba(15,42,82,.16);overflow:hidden;max-height:264px;overflow-y:auto}",
+    ".suggest[hidden]{display:none}",
+    ".suggest .item{display:block;width:100%;box-sizing:border-box;margin:0;padding:8px 10px;font-size:14px;font-weight:600;color:#1e293b;background:#fff;border:0;border-radius:0;text-align:left;cursor:pointer}",
+    ".suggest .item + .item{border-top:1px solid #f1f5f9}",
+    ".suggest .item.active{background:#eff6ff}",
+    ".suggest .sub{display:block;font-size:11px;font-weight:400;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    "button.calc{width:100%;margin-top:12px;padding:10px;font-size:15px;font-weight:800;color:#fff;background:#2563eb;border:0;border-radius:8px;cursor:pointer}",
+    "button.calc:disabled{background:#93c5fd;cursor:default}",
     ".result{margin-top:12px;border-top:1px solid #e2e8f0;padding-top:10px;font-size:14px}",
     ".route{font-size:12px;color:#64748b;margin-bottom:6px}",
     ".row{display:flex;justify-content:space-between;padding:3px 0}",
@@ -27,7 +35,7 @@
     ".etc{color:#2563eb}",
     ".error{margin-top:10px;font-size:13px;color:#b91c1c}",
     ".cand{margin-top:8px;font-size:13px}",
-    ".cand button{width:auto;margin:4px 4px 0 0;padding:5px 10px;font-size:13px;font-weight:600;color:#2563eb;background:#eff6ff;border:1px solid #bfdbfe}",
+    ".cand button{width:auto;margin:4px 4px 0 0;padding:5px 10px;font-size:13px;font-weight:600;color:#2563eb;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;cursor:pointer}",
     ".foot{margin-top:10px;font-size:11px;color:#94a3b8;text-align:right}",
     ".foot a{color:#2563eb;text-decoration:none;font-weight:700}",
   ].join("");
@@ -46,8 +54,11 @@
     );
   }
 
+  var COORD_RE = /^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$/;
+
   // 地名を緯度経度に変換する。見つからなければ null。
   function geocode(q) {
+    if (COORD_RE.test(q)) return Promise.resolve(q);
     return api("/api/geocode?q=" + encodeURIComponent(q)).then(function (r) {
       var places = r.data && r.data.places;
       if (!places || places.length === 0) return null;
@@ -73,6 +84,43 @@
     });
   }
 
+  // 予測検索の候補。IC名検索と地名検索を並行して叩き、ICを先に並べる。
+  // どちらかが失敗しても、取れた方だけ表示する。
+  function suggest(q) {
+    var ics = api("/api/nodes?q=" + encodeURIComponent(q))
+      .then(function (r) {
+        var nodes = (r.data && r.data.nodes) || [];
+        return nodes.slice(0, 5).map(function (n) {
+          return {
+            label: n.name + "IC",
+            sub: n.route_name || "",
+            coord: n.lat + "," + n.lon,
+          };
+        });
+      })
+      .catch(function () { return []; });
+    var places = api("/api/geocode?q=" + encodeURIComponent(q))
+      .then(function (r) {
+        var rows = (r.data && r.data.places) || [];
+        return rows.slice(0, 5).map(function (p) {
+          return {
+            label: p.name,
+            sub: p.display || "",
+            coord: p.lat + "," + p.lon,
+          };
+        });
+      })
+      .catch(function () { return []; });
+    return Promise.all([ics, places]).then(function (both) {
+      var seen = {};
+      return both[0].concat(both[1]).filter(function (c) {
+        if (seen[c.label]) return false;
+        seen[c.label] = 1;
+        return true;
+      }).slice(0, 8);
+    });
+  }
+
   function mount(el) {
     if (el.getAttribute("data-kosoku-mounted")) return;
     el.setAttribute("data-kosoku-mounted", "1");
@@ -85,19 +133,145 @@
     box.className = "box";
     box.innerHTML =
       '<p class="title">高速料金を計算</p>' +
-      '<label>出発地（地名・IC名）<input type="text" class="from" placeholder="例: 東京駅"></label>' +
-      '<label>目的地（地名・IC名）<input type="text" class="to" placeholder="例: 大阪駅"></label>' +
+      '<label>出発地（地名・IC名）</label>' +
+      '<div class="field"><input type="text" class="from" placeholder="例: 東京駅" autocomplete="off">' +
+      '<div class="suggest" role="listbox" hidden></div></div>' +
+      '<label>目的地（地名・IC名）</label>' +
+      '<div class="field"><input type="text" class="to" placeholder="例: 大阪駅" autocomplete="off">' +
+      '<div class="suggest" role="listbox" hidden></div></div>' +
       '<button type="button" class="calc">計算する</button>' +
       '<div class="out" aria-live="polite"></div>' +
       '<div class="foot">powered by <a href="' + ORIGIN + '/" target="_blank" rel="noopener">高速料金計算</a></div>';
     root.appendChild(box);
 
-    var fromInput = box.querySelector(".from");
-    var toInput = box.querySelector(".to");
     var button = box.querySelector(".calc");
     var out = box.querySelector(".out");
-    fromInput.value = el.getAttribute("data-from") || "";
-    toInput.value = el.getAttribute("data-to") || "";
+
+    // 入力欄ごとの状態。候補を選んだら座標を保持し、計算時は再検索しない。
+    function makeField(input, dropdown) {
+      var field = {
+        input: input,
+        dropdown: dropdown,
+        coord: null,      // 選択済み候補の "lat,lon"
+        label: null,      // その候補の表示名
+        items: [],
+        active: -1,
+        timer: null,
+        seq: 0,
+      };
+
+      field.close = function () {
+        dropdown.hidden = true;
+        dropdown.innerHTML = "";
+        field.items = [];
+        field.active = -1;
+      };
+
+      field.select = function (item) {
+        input.value = item.label;
+        field.coord = item.coord;
+        field.label = item.label;
+        field.close();
+      };
+
+      field.value = function () {
+        // 候補を選んだあと手で書き換えていたら座標は使わない
+        if (field.coord && input.value.trim() === field.label) return field.coord;
+        return input.value.trim();
+      };
+
+      function render() {
+        dropdown.innerHTML = "";
+        field.items.forEach(function (item, i) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "item" + (i === field.active ? " active" : "");
+          b.setAttribute("role", "option");
+          var main = document.createElement("span");
+          main.textContent = item.label;
+          b.appendChild(main);
+          if (item.sub) {
+            var sub = document.createElement("span");
+            sub.className = "sub";
+            sub.textContent = item.sub;
+            b.appendChild(sub);
+          }
+          // blurより先に拾う
+          b.addEventListener("mousedown", function (e) {
+            e.preventDefault();
+            field.select(item);
+          });
+          b.addEventListener("mouseenter", function () {
+            field.active = i;
+            render();
+          });
+          dropdown.appendChild(b);
+        });
+        dropdown.hidden = field.items.length === 0;
+      }
+
+      function search() {
+        var q = input.value.trim();
+        if (q.length < 2 || COORD_RE.test(q)) {
+          field.close();
+          return;
+        }
+        var seq = ++field.seq;
+        suggest(q).then(function (items) {
+          // 古い検索結果・入力が変わっていたら捨てる
+          if (seq !== field.seq || input.value.trim() !== q) return;
+          field.items = items;
+          field.active = -1;
+          render();
+        });
+      }
+
+      input.addEventListener("input", function (e) {
+        if (e.isComposing) return;
+        clearTimeout(field.timer);
+        field.timer = setTimeout(search, 300);
+      });
+      input.addEventListener("compositionend", function () {
+        clearTimeout(field.timer);
+        field.timer = setTimeout(search, 300);
+      });
+      input.addEventListener("keydown", function (e) {
+        if (e.isComposing) return;
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          if (dropdown.hidden || field.items.length === 0) return;
+          e.preventDefault();
+          var n = field.items.length;
+          field.active = e.key === "ArrowDown"
+            ? (field.active + 1) % n
+            : (field.active - 1 + n) % n;
+          render();
+        } else if (e.key === "Enter") {
+          if (!dropdown.hidden && field.active >= 0) {
+            e.preventDefault();
+            field.select(field.items[field.active]);
+          } else {
+            field.close();
+            calc();
+          }
+        } else if (e.key === "Escape") {
+          field.close();
+        }
+      });
+      input.addEventListener("blur", function () {
+        // 候補クリック（mousedown）より後に閉じる
+        setTimeout(field.close, 150);
+      });
+
+      return field;
+    }
+
+    var fields = box.querySelectorAll(".field");
+    var fromField = makeField(
+      fields[0].querySelector("input"), fields[0].querySelector(".suggest"));
+    var toField = makeField(
+      fields[1].querySelector("input"), fields[1].querySelector(".suggest"));
+    fromField.input.value = el.getAttribute("data-from") || "";
+    toField.input.value = el.getAttribute("data-to") || "";
 
     function showError(message, candidates, side) {
       out.innerHTML = "";
@@ -114,9 +288,11 @@
           b.textContent = c.name + "IC（" + (c.route_name || "") + "）";
           b.addEventListener("click", function () {
             // 座標で指定すれば同名ICでも一意に決まる
-            var input = side === "from" ? fromInput : toInput;
-            input.value = c.lat + "," + c.lon;
-            input.setAttribute("data-label", c.name + "IC");
+            var field = side === "from" ? fromField : toField;
+            field.select({
+              label: c.name + "IC",
+              coord: c.lat + "," + c.lon,
+            });
             calc();
           });
           wrap.appendChild(b);
@@ -126,8 +302,8 @@
     }
 
     function calc() {
-      var from = fromInput.value.trim();
-      var to = toInput.value.trim();
+      var from = fromField.value();
+      var to = toField.value();
       if (!from || !to) {
         showError("出発地と目的地を入力してください");
         return;
@@ -138,7 +314,8 @@
         .then(function (r) {
           if (r.status !== 200 || !r.data) {
             var err = (r.data && r.data.error) || {};
-            var side = err.message && err.message.indexOf(from) >= 0 ? "from" : "to";
+            var side = err.message && err.message.indexOf(fromField.input.value.trim()) >= 0
+              ? "from" : "to";
             showError(err.message || "料金を計算できませんでした", err.candidates, side);
             return;
           }
@@ -162,11 +339,6 @@
     }
 
     button.addEventListener("click", calc);
-    [fromInput, toInput].forEach(function (input) {
-      input.addEventListener("keydown", function (e) {
-        if (e.key === "Enter") calc();
-      });
-    });
   }
 
   function init() {
