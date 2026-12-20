@@ -102,15 +102,6 @@ const FARE_UNCONNECTED_NODES = [
   // （HIGASHI_FUJIGOKO-04）が担い、そちらは候補に残る。同名・同読みの
   // ため名前指定は双子側に解決される。
   { node_id: "CHUO_FUJIYOSHIDA-13", name: "富士吉田", yomi: "ふじよしだ" },
-  // 六甲北有料道路（2026-12-20収録、pair_network＋確定ペアのみ）。
-  // 事前計算・KV同期（2027-01-01以降）まではゲートウェイが回答できない
-  // ため候補に出さない。上津・神戸三田接続と大沢発着×北側は料金
-  // 未確定で未収録。
-  { node_id: "ROKKOKITA-KARATO", name: "唐櫃", yomi: "からと" },
-  { node_id: "ROKKOKITA-YANAGITANI-RAMP", name: "柳谷ランプ", yomi: "やなぎたにらんぷ" },
-  { node_id: "ROKKOKITA-YOSHIO", name: "吉尾", yomi: "よしお" },
-  { node_id: "ROKKOKITA-OZO", name: "大沢", yomi: "おおぞう" },
-  { node_id: "ROKKOKITA-NAGAO", name: "長尾", yomi: "ながお" },
 ]
 
 // ハーバーハイウェイ明示加算。via に入口・出口ランプを2つ書く形を正と
