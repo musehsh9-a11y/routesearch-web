@@ -6,6 +6,7 @@ import { ChevronDown, ChevronRight } from "lucide-react"
 import { SITE_URL } from "@/app/layout"
 import { Button } from "@/components/ui/button"
 import { SectionTitle, SiteFooter, SiteHeader } from "@/components/site-shell"
+import { FareResultView } from "@/components/fare-result-view"
 import {
   cityName,
   cityPairSlugFor,
@@ -280,114 +281,29 @@ export default async function PairPage({
           </p>
         </div>
 
-        {/* 料金サマリー（表形式） */}
-        <section aria-label="料金サマリー" className="overflow-hidden rounded-md border border-slate-200 bg-white">
-          <h2 className="bg-[#0f2a52] px-4 py-2.5 text-sm font-bold text-white">
-            {cityPair ? `${from.name}ICから${to.name}ICの高速料金（普通車）` : `${cF}から${cT}までの高速料金（普通車・${from.name}IC→${to.name}IC）`}
-          </h2>
-          <div className="grid grid-cols-2 divide-x divide-slate-200">
-            {[
-              { label: "ETC", amount: data.fares.etc, active: true },
-              { label: "通常（現金・カード）", amount: data.fares.normal, active: false },
-            ].map((t) => (
-              <div
-                key={t.label}
-                className={`px-3 py-3.5 text-center ${t.active ? "bg-blue-50 shadow-[inset_0_-3px_0_0_var(--primary)]" : ""}`}
-              >
-                <div className="text-xs font-bold text-slate-600">{t.label}</div>
-                <div className="mt-1 text-lg font-bold tabular-nums text-[#0f2a52] sm:text-xl">
-                  {yen(t.amount)}
-                </div>
-              </div>
-            ))}
-          </div>
-          <dl className="grid grid-cols-2 divide-x divide-slate-100 border-t border-slate-200 text-center sm:grid-cols-4">
-            {[
-              ["距離", kmText(data.distance_km)],
-              ["所要時間（目安）", timeText(data.distance_km)],
-              ["ガソリン代（目安）", yen(gas)],
-              ["合計（ETC＋ガソリン代）", yen(totalEtc)],
-            ].map(([label, value]) => (
-              <div key={label} className="px-3 py-3">
-                <dt className="text-[11px] font-bold text-slate-500">{label}</dt>
-                <dd className="mt-0.5 font-bold tabular-nums text-slate-900">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+        {/* 検索結果画面と共通の料金表示UI（静的描画） */}
+        <FareResultView
+          data={{
+            fromName: `${from.name}IC`,
+            fromSub: from.route_name,
+            toName: `${to.name}IC`,
+            toSub: to.route_name,
+            vehicleLabel: "普通車",
+            distanceKm: data.distance_km,
+            fares: data.fares,
+            appliedEtc: data.fares.etc,
+            breakdown: data.breakdown ?? [],
+            passed: data.passed ?? [],
+          }}
+        />
+        <p className="text-sm leading-relaxed text-slate-600">
+          往復の高速料金（ETC）は{yen(roundTripEtc)}、ガソリン代込みの往復合計は試算で
+          {yen(roundTripTotal)}です。
+        </p>
+        <Button render={<Link href="/" />} className="h-11 w-full rounded-md font-bold sm:w-auto sm:px-8">
+          条件を変えて計算する
+        </Button>
 
-        <div className="grid items-start gap-8 lg:grid-cols-2">
-          <section aria-label="料金表" className="overflow-x-auto rounded-md border border-slate-200 bg-white">
-            <h2 className="bg-[#0f2a52] px-4 py-2.5 text-sm font-bold text-white">料金表（普通車）</h2>
-            <table className="w-full border-collapse text-sm">
-              <tbody>
-                {[
-                  ["高速料金（ETC）", yen(data.fares.etc), true],
-                  ["通常料金（現金・カード）", yen(data.fares.normal), false],
-                  ...(data.fares.midnight != null ? [["深夜割引（毎日0〜4時）", yen(data.fares.midnight), false]] : []),
-                  ...(data.fares.holiday != null ? [["休日割引（土日祝）", yen(data.fares.holiday), false]] : []),
-                  [`ガソリン代・試算（${kmText(data.distance_km)} ÷ 15km/L × 170円/L）`, yen(gas), false],
-                  ["合計（ETC＋ガソリン代、試算）", yen(totalEtc), true],
-                  ["往復（ETC料金のみ）", yen(roundTripEtc), false],
-                  ["往復合計（ガソリン代込み）", yen(roundTripTotal), true],
-                  ["割り勘 4人（1人あたり・片道合計、試算）", yen(split(4)), false],
-                ].map(([label, value, strong]) => (
-                  <tr key={label as string} className="border-b border-slate-100 last:border-b-0">
-                    <th scope="row" className="bg-slate-50 px-4 py-2.5 text-left font-normal text-slate-700">
-                      {label}
-                    </th>
-                    <td
-                      className={`px-4 py-2.5 text-right tabular-nums ${
-                        strong ? "font-bold text-slate-900" : "text-slate-700"
-                      }`}
-                    >
-                      {value}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <div className="border-t border-slate-200 px-4 py-3">
-              <Button render={<Link href="/" />} className="h-11 w-full rounded-md font-bold">
-                条件を変えて計算する
-              </Button>
-            </div>
-          </section>
-
-          {((data.breakdown && data.breakdown.length > 0) ||
-            (data.passed && data.passed.length > 2)) && (
-            <section aria-label="経路の内訳" className="flex flex-col gap-3">
-              <SectionTitle>経路の内訳</SectionTitle>
-              <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
-                {data.breakdown && data.breakdown.length > 0 && (
-                <table className="w-full border-collapse text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs text-slate-500">
-                      <th scope="col" className="px-4 py-2 font-bold">道路名</th>
-                      <th scope="col" className="px-4 py-2 text-right font-bold">距離</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.breakdown.map((b, i) => (
-                      <tr key={i} className="border-b border-slate-100 last:border-b-0">
-                        <td className="px-4 py-2.5 font-normal text-slate-700">{b.route_name}</td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-slate-600">
-                          {b.km.toFixed(1)} km
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                )}
-                {data.passed && data.passed.length > 2 && (
-                  <p className="border-t border-slate-100 px-4 py-3 text-sm leading-relaxed text-slate-600">
-                    {data.passed.join(" → ")}
-                  </p>
-                )}
-              </div>
-            </section>
-          )}
-        </div>
         {reverse && (
           <p className="text-sm text-slate-600">
             逆方向：

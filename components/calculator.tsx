@@ -23,6 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { track } from "@/lib/analytics"
+import { FareResultView } from "@/components/fare-result-view"
 
 // ---------- types ----------
 export type NodeItem = {
@@ -534,8 +535,6 @@ export function FareResult({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<FareResponse | null>(null)
-  const [tab, setTab] = useState("etc")
-  const [people, setPeople] = useState(initialPeople)
 
   function goBack() {
     if (typeof window !== "undefined" && window.history.length > 1) router.back()
@@ -571,7 +570,6 @@ export function FareResult({
           : await fetchLeg(from.node, to.node)
         if (cancelled) return
         setResult(r)
-        setTab("etc")
         try {
           const item: HistoryItem = {
             from: from.node,
@@ -609,16 +607,6 @@ export function FareResult({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [from.node.node_id, via?.node.node_id, to.node.node_id, vehicle, departure])
 
-  const toll = tab === "normal" ? result?.fares.normal : result?.applied.etc
-  const economy = parseFloat(fuelEconomy) || 0
-  const price = parseFloat(fuelPrice) || 0
-  const gasoline =
-    result?.distance_km != null && economy > 0
-      ? Math.round((result.distance_km / economy) * price)
-      : null
-  const total = toll != null ? toll + (gasoline ?? 0) : null
-  const peopleCount = Math.max(1, Math.min(99, parseInt(people) || 1))
-  const perPerson = total != null ? Math.ceil(total / peopleCount) : null
   const minutes =
     result?.distance_km != null ? Math.round((result.distance_km / 84) * 60) : null
 
@@ -690,193 +678,28 @@ export function FareResult({
     )
   }
 
-  const fareTabs = [
-    { value: "etc", label: "ETC", amount: result.applied.etc },
-    { value: "etc2", label: "ETC2.0", amount: result.applied.etc },
-    { value: "normal", label: "通常（現金・カード）", amount: result.fares.normal },
-  ]
-
   return (
     <div className="flex flex-col gap-6">
       {heading}
-
-      {/* 料金区分の選択（表形式） */}
-      <section aria-label="高速料金" className="overflow-hidden rounded-md border border-slate-200 bg-white">
-        <h2 className="bg-[#0f2a52] px-4 py-2.5 text-sm font-bold text-white">
-          高速料金（{VEHICLES.find((v) => v.value === vehicle)?.label ?? vehicle}）
-        </h2>
-        <Tabs value={tab} onValueChange={(v) => { setTab(String(v)); track("discount_select", { discount_type: String(v) }) }}>
-          <TabsList className="grid h-auto w-full grid-cols-3 gap-0 rounded-none bg-white p-0 group-data-horizontal/tabs:h-auto">
-            {fareTabs.map((t) => (
-              <TabsTrigger
-                key={t.value}
-                value={t.value}
-                className="flex-col gap-1 rounded-none border-r border-slate-200 px-2 py-3.5 text-slate-600 last:border-r-0 data-active:bg-blue-50 data-active:text-[#0f2a52] data-active:shadow-[inset_0_-3px_0_0_var(--primary)]"
-              >
-                <span className="text-xs font-bold sm:text-[13px]">{t.label}</span>
-                <span className="text-lg font-extrabold tabular-nums sm:text-xl">{yen(t.amount)}</span>
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      </section>
-
-      {/* 区間・距離・時間（表形式） */}
-      <section aria-label="区間と所要時間" className="overflow-x-auto rounded-md border border-slate-200 bg-white">
-        <table className="w-full border-collapse text-sm">
-          <tbody>
-            {[
-              { label: "出発地", place: from },
-              ...(via ? [{ label: "経由地", place: via }] : []),
-              { label: "到着地", place: to },
-            ].map((row) => (
-              <tr key={row.label} className="border-b border-slate-100">
-                <th scope="row" className="w-24 bg-slate-50 px-4 py-2.5 text-left font-bold text-slate-700">
-                  {row.label}
-                </th>
-                <td className="px-4 py-2.5">
-                  <span className="font-bold text-slate-900">
-                    {row.place?.placeName ?? row.place?.node.name}
-                  </span>
-                  {row.place?.placeName && (
-                    <span className="ml-2 text-xs text-slate-500">
-                      最寄りIC：{row.place.node.name}
-                    </span>
-                  )}
-                </td>
-              </tr>
-            ))}
-            <tr className="border-b border-slate-100">
-              <th scope="row" className="bg-slate-50 px-4 py-2.5 text-left font-bold text-slate-700">
-                距離
-              </th>
-              <td className="px-4 py-2.5 tabular-nums">
-                {result.distance_km != null ? `${result.distance_km.toFixed(1)} km` : "—"}
-              </td>
-            </tr>
-            <tr>
-              <th scope="row" className="bg-slate-50 px-4 py-2.5 text-left font-bold text-slate-700">
-                所要時間
-              </th>
-              <td className="px-4 py-2.5 tabular-nums">
-                {departure.slice(11, 16)} → {arrivalLabel ?? "—"}（{durationLabel}・概算）
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </section>
-
-      {/* 合計・割り勘 */}
-      <section aria-label="合計金額" className="overflow-hidden rounded-md border border-slate-200 bg-white">
-        <h2 className="bg-[#0f2a52] px-4 py-2.5 text-sm font-bold text-white">
-          合計金額（高速料金＋ガソリン代）
-        </h2>
-        <div className="grid divide-y divide-slate-100 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-          <div className="flex items-center justify-between gap-4 px-4 py-4">
-            <div>
-              <div className="text-xs font-bold text-slate-500">合計</div>
-              <div className="mt-0.5 text-3xl font-extrabold tabular-nums text-[#0f2a52]">
-                {total != null ? `${total.toLocaleString("ja-JP")}円` : "—"}
-              </div>
-            </div>
-            <label className="flex items-center gap-1.5 text-sm text-slate-600">
-              ÷
-              <Input
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={99}
-                aria-label="人数"
-                value={people}
-                onChange={(e) => setPeople(e.target.value)}
-                className="h-10 w-16 rounded-md border-slate-300 text-center font-bold tabular-nums shadow-none"
-              />
-              人
-            </label>
-          </div>
-          <div className="px-4 py-4">
-            <div className="text-xs font-bold text-slate-500">
-              一人あたり（{peopleCount}人・切り上げ）
-            </div>
-            <div className="mt-0.5 text-3xl font-extrabold tabular-nums text-slate-900">
-              {perPerson != null ? `${perPerson.toLocaleString("ja-JP")}円` : "—"}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 内訳（表形式） */}
-      <section id="breakdown" aria-label="料金内訳" className="scroll-mt-24 overflow-x-auto rounded-md border border-slate-200 bg-white">
-        <h2 className="bg-[#0f2a52] px-4 py-2.5 text-sm font-bold text-white">料金内訳</h2>
-        <table className="w-full border-collapse text-sm">
-          <tbody>
-            <tr className="border-b border-slate-100">
-              <th scope="row" className="bg-slate-50 px-4 py-2.5 text-left font-bold text-slate-700">
-                高速料金（{tab === "normal" ? "通常" : tab === "etc2" ? "ETC2.0" : "ETC"}）
-              </th>
-              <td className="px-4 py-2.5 text-right font-bold tabular-nums">{yen(toll)}</td>
-            </tr>
-            <tr className="border-b border-slate-100">
-              <th scope="row" className="bg-slate-50 px-4 py-2.5 text-left font-bold text-slate-700">
-                ガソリン代
-                <span className="block text-xs font-normal text-slate-500">
-                  {kmText(result.distance_km)} ÷ {fuelEconomy}km/L × {fuelPrice}円/L
-                </span>
-              </th>
-              <td className="px-4 py-2.5 text-right font-bold tabular-nums">{yen(gasoline)}</td>
-            </tr>
-            {[
-              ["通常料金（現金・カード）", result.fares.normal],
-              ["ETC料金（割引前）", result.fares.etc],
-              ["深夜割引料金（0〜4時）", result.fares.midnight],
-              ["休日割引料金（土日祝）", result.fares.holiday],
-            ].map(([label, value]) => (
-              <tr key={label as string} className="border-b border-slate-100 last:border-b-0">
-                <th scope="row" className="bg-slate-50 px-4 py-2.5 text-left font-medium text-slate-600">
-                  {label}
-                </th>
-                <td className="px-4 py-2.5 text-right tabular-nums text-slate-700">
-                  {yen(value as number | null)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-
-      {result.breakdown.length > 0 && (
-        <section aria-label="経路の内訳" className="overflow-hidden rounded-md border border-slate-200 bg-white">
-          <details className="group">
-            <summary className="flex cursor-pointer list-none items-center justify-between bg-slate-50 px-4 py-3 text-sm font-bold text-slate-800 [&::-webkit-details-marker]:hidden">
-              道路別の内訳・通過IC
-              <ChevronDown className="size-4 text-slate-400 transition-transform group-open:rotate-180" />
-            </summary>
-            <div className="overflow-x-auto border-t border-slate-200">
-              <table className="w-full border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs text-slate-500">
-                    <th scope="col" className="px-4 py-2 font-bold">道路名</th>
-                    <th scope="col" className="px-4 py-2 text-right font-bold">距離</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.breakdown.map((r) => (
-                    <tr key={r.route_id} className="border-b border-slate-100 last:border-b-0">
-                      <td className="px-4 py-2.5 font-medium text-slate-700">{r.route_name}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-slate-600">
-                        {r.km == null ? "—" : `${r.km.toFixed(1)} km`}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p className="border-t border-slate-100 px-4 py-3 text-sm leading-relaxed text-slate-600">
-                {result.passed.map((p) => p.name).join(" → ")}
-              </p>
-            </div>
-          </details>
-        </section>
-      )}
+      <FareResultView
+        data={{
+          fromName: from.placeName ?? from.node.name,
+          fromSub: from.placeName ? `最寄りIC：${from.node.name}` : undefined,
+          viaName: via ? (via.placeName ?? via.node.name) : undefined,
+          toName: to.placeName ?? to.node.name,
+          toSub: to.placeName ? `最寄りIC：${to.node.name}` : undefined,
+          vehicleLabel: VEHICLES.find((v) => v.value === vehicle)?.label ?? vehicle,
+          distanceKm: result.distance_km,
+          fares: result.fares,
+          appliedEtc: result.applied.etc,
+          breakdown: result.breakdown,
+          passed: result.passed.map((x) => x.name),
+          timeLabel: `${departure.slice(11, 16)} → ${arrivalLabel ?? "—"}（${durationLabel}・概算）`,
+          fuelEconomy,
+          fuelPrice,
+          initialPeople: initialPeople,
+        }}
+      />
       <p className="text-xs leading-relaxed text-slate-500">
         ※料金は目安です。実際の料金は道路事業者の公式情報をご確認ください。所要時間は距離からの概算です。
       </p>
