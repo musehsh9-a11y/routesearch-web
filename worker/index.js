@@ -133,6 +133,16 @@ function hasUnknownKm(rows) {
   return (rows ?? []).some((r) => r.km === null)
 }
 
+// 未知km行が1行だけなら、補正済み総距離から逆算して埋める
+function fillSingleUnknownRowKm(rows, totalKm) {
+  if (!rows || totalKm == null) return
+  const unknown = rows.filter((r) => r.km === null)
+  if (unknown.length !== 1) return
+  const known = rows.reduce((a, r) => a + (r.km ?? 0), 0)
+  const rest = Math.round((totalKm - known) * 10) / 10
+  if (rest >= 0) unknown[0].km = rest
+}
+
 function haversineKm(lat1, lon1, lat2, lon2) {
   const rad = Math.PI / 180
   const dLat = (lat2 - lat1) * rad
@@ -293,6 +303,7 @@ async function friendlyFare(url, env) {
   for (const leg of legs) {
     if (hasUnknownKm(leg.breakdown) || leg.distance_km == null) {
       leg.distance_km = segmentDistanceKm(leg.passed, segDist)
+      fillSingleUnknownRowKm(leg.breakdown, leg.distance_km)
     }
   }
 
@@ -508,6 +519,13 @@ export default {
           if (hasUnknownKm(data.breakdown) || data.distance_km == null) {
             const segDist = await loadSegmentDist(url, env)
             data.distance_km = segmentDistanceKm(data.passed, segDist)
+            fillSingleUnknownRowKm(data.breakdown, data.distance_km)
+            if ("duration_min" in data) {
+              data.duration_min =
+                data.distance_km == null
+                  ? null
+                  : Math.round((data.distance_km / 84) * 60)
+            }
           }
           headers.delete("content-length")
           response = new Response(JSON.stringify(data), {
