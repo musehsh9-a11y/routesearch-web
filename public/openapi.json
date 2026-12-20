@@ -356,8 +356,8 @@
   ],
   "servers": [
     {
-      "description": "提供予定の本番エンドポイント",
-      "url": "https://api.kosoku-ryokin.com/v1"
+      "description": "本番エンドポイント",
+      "url": "https://kosoku-ryokin.com/api/v1"
     }
   ]
 }

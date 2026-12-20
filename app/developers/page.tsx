@@ -124,18 +124,18 @@ export default function DevelopersPage() {
               APIドキュメントを見る
             </Link>
             <a
-              href="mailto:musehsh9@gmail.com?subject=%E9%AB%98%E9%80%9F%E6%96%99%E9%87%91API%E3%81%AE%E5%85%88%E8%A1%8C%E7%9B%B8%E8%AB%87"
+              href="mailto:support@kosoku-ryokin.com?subject=%E9%AB%98%E9%80%9F%E6%96%99%E9%87%91API%E3%81%AE%E7%9B%B8%E8%AB%87"
               className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 font-bold text-[#0f2a52] transition-colors hover:bg-slate-50"
             >
-              先行相談（メール）
+              相談・問い合わせ（メール）
             </a>
           </div>
           <pre className="overflow-x-auto rounded-lg bg-[#0f2a52] p-4 text-xs leading-relaxed text-slate-100">
-            {`curl "https://api.kosoku-ryokin.com/v1/fare?from=35.6812,139.7671&to=34.7025,135.4959" \\
+            {`curl "https://kosoku-ryokin.com/api/v1/fare?from=35.6812,139.7671&to=34.7025,135.4959" \\
   -H "Authorization: Bearer kr_live_..."`}
           </pre>
           <p className="text-xs text-slate-500">
-            ※有料APIのエンドポイントは提供開始時点の予定仕様です。ドキュメントのプレイグラウンドでは今すぐ試せます。
+            ※APIキーは下のフォームから発行できます。ドキュメントのプレイグラウンドではキーなしで試せます。
           </p>
         </section>
 
@@ -185,7 +185,7 @@ export default function DevelopersPage() {
           <ul className="list-disc pl-5 text-xs text-slate-500">
             <li>価格はすべて税込です。有料プランでは商用利用が可能です。</li>
             <li>月1,000,000回を超える利用は個別相談です。</li>
-            <li>超過課金はProプランのみで、初期状態はオフ（上限到達で停止）。必要な場合のみ有効化できる形を予定しています。他のプランは上限で停止し、超過分は請求しません。</li>
+            <li>超過課金はProプランのみで、初期状態はオフ（上限到達で停止）。有効化をご希望の場合はお問い合わせください。他のプランは上限で停止し、超過分は請求しません。</li>
             <li>決済はクレジットカード（Stripe）です。下のフォームからメールアドレスを登録すると、APIキーを発行できます。</li>
           </ul>
           <ApiSignup />
@@ -206,7 +206,7 @@ export default function DevelopersPage() {
             <Link href="/developers/docs/" className="font-bold text-primary hover:underline">
               APIドキュメント
             </Link>
-            をご覧ください。利用量や用途が決まっている場合は、先行相談のメールでお知らせください。
+            をご覧ください。利用量や用途が決まっている場合は、相談・問い合わせのメールでお知らせください。
           </p>
           <p>
             <Link href="/legal/terms/" className="font-bold text-primary hover:underline">

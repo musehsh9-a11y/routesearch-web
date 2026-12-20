@@ -78,14 +78,14 @@ export function ApiPlayground() {
       <div className="flex flex-col gap-1">
         <p className="text-base font-extrabold text-[#0f2a52]">ブラウザで試す</p>
         <p className="text-xs leading-relaxed text-slate-500">
-          本サイトで使っている計算エンジンに、そのままリクエストを送ります。APIキー不要のデモ実行です（提供予定の有料APIではキーが必要です）。
+          本サイトで使っている計算エンジンに、そのままリクエストを送ります。APIキー不要のデモ実行です（有料APIではキーが必要です）。
         </p>
       </div>
 
       <div className="flex flex-col gap-3">
         <p className="font-mono text-[13px] font-bold text-slate-900">
           <span className="mr-2 rounded bg-emerald-100 px-1.5 py-0.5 text-emerald-800">GET</span>
-          /v1/fare
+          /api/v1/fare
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className={labelClass}>
@@ -135,7 +135,7 @@ export function ApiPlayground() {
           </label>
         </div>
         <pre className="overflow-x-auto rounded-lg bg-slate-100 p-3 font-mono text-[11px] leading-relaxed text-slate-700">
-          {`curl "https://api.kosoku-ryokin.com/v1/fare?${fareParams}" \\\n  -H "Authorization: Bearer <redacted>"`}
+          {`curl "https://kosoku-ryokin.com/api/v1/fare?${fareParams}" \\\n  -H "Authorization: Bearer kr_live_..."`}
         </pre>
         <div>
           <button
@@ -153,7 +153,7 @@ export function ApiPlayground() {
       <div className="flex flex-col gap-3 border-t border-slate-100 pt-5">
         <p className="font-mono text-[13px] font-bold text-slate-900">
           <span className="mr-2 rounded bg-emerald-100 px-1.5 py-0.5 text-emerald-800">GET</span>
-          /v1/nodes
+          /api/v1/nodes
         </p>
         <label className={labelClass}>
           q（IC名の一部）

@@ -7,7 +7,7 @@ import { ApiPlayground } from "@/components/api-playground"
 export const metadata: Metadata = {
   title: "高速料金API ドキュメント",
   description:
-    "高速料金APIのエンドポイント、パラメータ、レスポンス、エラー、レート制限の仕様。料金計算とIC検索の2エンドポイントを提供予定です。",
+    "高速料金APIのエンドポイント、パラメータ、レスポンス、エラー、レート制限の仕様。料金計算とIC検索の2エンドポイントを提供しています。",
   alternates: { canonical: "/developers/docs/" },
 }
 
@@ -75,12 +75,11 @@ export default function ApiDocsPage() {
             高速料金API ドキュメント
           </h1>
           <p>
-            ベースURL（予定）：<code className="rounded bg-slate-200 px-1.5 py-0.5 text-[13px]">https://api.kosoku-ryokin.com/v1</code>
+            ベースURL：<code className="rounded bg-slate-200 px-1.5 py-0.5 text-[13px]">https://kosoku-ryokin.com/api/v1</code>
           </p>
           <p>
             すべてのリクエストにAPIキーをBearerトークンとして付けます。
-            キーは本番用（<code className="rounded bg-slate-200 px-1.5 py-0.5 text-[13px]">kr_live_…</code>）と
-            テスト用（<code className="rounded bg-slate-200 px-1.5 py-0.5 text-[13px]">kr_test_…</code>）を分けて発行する予定です。
+            キーは<code className="rounded bg-slate-200 px-1.5 py-0.5 text-[13px]">kr_live_…</code>形式で、<Link href="/developers/" className="font-bold text-primary hover:underline">案内ページ</Link>のフォームから発行できます。
             キーはサーバー側でのみ使い、ブラウザやモバイルアプリに埋め込まないでください。
           </p>
           <Code>{`Authorization: Bearer kr_live_...`}</Code>
@@ -99,12 +98,12 @@ export default function ApiDocsPage() {
         </section>
 
         <section className="flex flex-col gap-4">
-          <H2>料金計算 GET /v1/fare</H2>
+          <H2>料金計算 GET /api/v1/fare</H2>
           <p>
             出発地と目的地の<strong>緯度経度</strong>を渡すだけで、最寄りICを自動で解決して
             高速料金・距離・所要時間を返します。IC名（例：東京）やnode_idでも指定できます。
           </p>
-          <Code>{`curl "https://api.kosoku-ryokin.com/v1/fare?from=35.6812,139.7671&to=34.7025,135.4959" \\
+          <Code>{`curl "https://kosoku-ryokin.com/api/v1/fare?from=35.6812,139.7671&to=34.7025,135.4959" \\
   -H "Authorization: Bearer kr_live_..."`}</Code>
           <Table
             head={["パラメータ", "必須", "説明"]}
@@ -163,13 +162,13 @@ export default function ApiDocsPage() {
         </section>
 
         <section className="flex flex-col gap-4">
-          <H2>IC検索 GET /v1/nodes</H2>
+          <H2>IC検索 GET /api/v1/nodes</H2>
           <p>IC名の一部から候補を検索し、料金計算に使うnode_idを取得します。</p>
           <Table
             head={["パラメータ", "必須", "説明"]}
             rows={[["q", "必須", "検索文字列（IC名の一部。例：名古屋）"]]}
           />
-          <Code>{`curl "https://api.kosoku-ryokin.com/v1/nodes?q=%E5%90%8D%E5%8F%A4%E5%B1%8B" \\
+          <Code>{`curl "https://kosoku-ryokin.com/api/v1/nodes?q=%E5%90%8D%E5%8F%A4%E5%B1%8B" \\
   -H "Authorization: Bearer kr_live_..."`}</Code>
           <p>
             レスポンスは候補の配列で、各要素にnode_id、名称、路線、事業者、種別（IC／スマートIC等）、
@@ -186,26 +185,25 @@ export default function ApiDocsPage() {
               ["401", "APIキーがない、または無効", "Authorizationヘッダーを確認してください"],
               ["403", "契約が停止中、またはプラン上限到達", "プランと利用量を確認してください"],
               ["404", "区間の料金データが見つからない（接続していない区間など）", "ICの組み合わせを確認してください"],
-              ["429", "レート制限超過", "Retry-Afterヘッダーの秒数だけ待って再試行してください"],
+              ["429", "レート制限超過", "1分待って再試行してください"],
               ["500", "サーバー側のエラー", "時間をおいて再試行してください。課金対象にはしません"],
             ]}
           />
         </section>
 
         <section className="flex flex-col gap-4">
-          <H2>利用量・レート制限（案）</H2>
+          <H2>利用量・レート制限</H2>
           <ul className="list-disc pl-5">
-            <li>プランごとの月間リクエスト上限と分間レート制限は、<Link href="/developers/" className="font-bold text-primary hover:underline">料金プラン（案）</Link>をご覧ください。</li>
+            <li>プランごとの月間リクエスト上限と分間レート制限は、<Link href="/developers/" className="font-bold text-primary hover:underline">料金プラン</Link>をご覧ください。</li>
             <li>課金対象は、料金計算・IC検索へのリクエストのうち、正常応答（200）と区間なし（404）です。認証エラー・パラメータ不正・サーバーエラーは数えません。</li>
             <li>上限到達時は停止（403）します。超過課金はProプランのみで、有効化した場合のみ従量で継続します。他のプランは超過分を請求しません。</li>
-            <li>レスポンスヘッダーで当月の利用量と上限を返す予定です。</li>
           </ul>
         </section>
 
         <section className="flex flex-col gap-4">
           <H2>JavaScript例</H2>
           <Code>{`const res = await fetch(
-  "https://api.kosoku-ryokin.com/v1/fare?" +
+  "https://kosoku-ryokin.com/api/v1/fare?" +
     new URLSearchParams({
       from: "35.6812,139.7671", // 東京駅
       to: "34.7025,135.4959", // 大阪駅
@@ -215,7 +213,7 @@ export default function ApiDocsPage() {
 const data = await res.json()
 console.log(data.toll.applied) // 適用ETC料金（円）`}</Code>
           <p>
-            料金プランと提供開始時期については
+            料金プランについては
             <Link href="/developers/" className="font-bold text-primary hover:underline">
               高速料金APIの案内ページ
             </Link>
