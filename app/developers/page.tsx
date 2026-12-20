@@ -137,6 +137,18 @@ export default function DevelopersPage() {
           <p className="text-xs text-slate-500">
             ※APIキーは下のフォームから発行できます。ドキュメントのプレイグラウンドではキーなしで試せます。
           </p>
+          <p className="rounded-lg border border-slate-200 bg-white p-4">
+            <span className="font-bold text-slate-900">AIに渡す用：</span>
+            ChatGPTやClaudeに仕様を渡してコードを書かせる場合は、
+            <a href="/llms.txt" className="font-bold text-primary hover:underline">
+              llms.txt
+            </a>
+            （仕様まとめ）と
+            <a href="/openapi.json" className="font-bold text-primary hover:underline">
+              openapi.json
+            </a>
+            （OpenAPI 3.1、ChatGPTのActions／GPTsにそのままインポート可）をどうぞ。
+          </p>
         </section>
 
         <section className="flex flex-col gap-4">

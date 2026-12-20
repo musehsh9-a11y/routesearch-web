@@ -1,0 +1,182 @@
+# 高速料金API（kosoku-ryokin.com）
+
+> 日本の高速道路料金を返すREST API。出発地と目的地の緯度経度（またはIC名・node_id）を渡すと、最寄りICを自動解決して、通常料金・ETC料金・深夜割引・休日割引・出発日時に適用されるETC料金、距離、所要時間、経路をJSONで返す。対象はNEXCO各社・首都高速・阪神高速・本州四国連絡高速道路など。料金は各道路事業者が公表する料金データをもとに算出した目安。
+
+このファイルは、ChatGPT・ClaudeなどのAIに渡してそのままコードを書かせるための仕様まとめです。
+OpenAPI 3.1仕様: https://kosoku-ryokin.com/openapi.json
+ドキュメント: https://kosoku-ryokin.com/developers/docs/
+案内・料金プラン・キー発行: https://kosoku-ryokin.com/developers/
+
+## ベースURLと認証
+
+- ベースURL: `https://kosoku-ryokin.com/api/v1`
+- すべてのリクエストにAPIキーをBearerトークンとして付ける: `Authorization: Bearer kr_live_...`
+- キーは https://kosoku-ryokin.com/developers/ のフォームからメールアドレス登録で発行できる。Freeプランは無料で5,000回/月まで使える
+- キーはサーバー側でのみ使い、ブラウザやモバイルアプリに埋め込まない
+
+## 料金プラン
+
+- Free: 0円、5,000回/月、60回/分、上限で停止（超過課金なし）、商用利用不可
+- Standard: 月額980円（税込）、150,000回/月、600回/分、上限で停止、商用利用可
+- Pro: 月額4,980円（税込）、1,000,000回/月、2,000回/分、超過分0.01円/回（任意設定、初期オフ）、商用利用可
+- 課金対象は正常応答（200）と区間なし（404）のみ。認証エラー・パラメータ不正・サーバーエラーは数えない
+
+## エンドポイント
+
+### GET /api/v1/fare — 料金計算
+
+出発地と目的地から高速料金・距離・所要時間を返す。
+
+パラメータ（すべてクエリ文字列）:
+
+| 名前 | 必須 | 説明 |
+|---|---|---|
+| from | 必須 | 出発地。緯度経度 `35.6812,139.7671`、IC名 `東京`、node_id `TOMEI-01` のいずれか |
+| to | 必須 | 目的地。形式はfromと同じ |
+| via | 任意 | 経由地。複数はセミコロン区切り。例: `35.1709,136.8815;34.9560,135.7515` |
+| vehicle | 任意 | 車種。`軽自動車` / `普通車`（既定）/ `中型車` / `大型車` / `特大車`。英語 `light` / `ordinary` / `medium` / `large` / `extra_large` も可 |
+| departure | 任意 | 出発日時。`2026-12-20 10:00` 形式またはISO 8601。省略時は現在時刻（JST）。深夜・休日割引の判定に使う |
+| details | 任意 | `full` を付けると道路ごとの内訳（breakdown）、通過IC一覧（passed、座標つき）、通過ICの座標列（geometry）も返す |
+
+リクエスト例（東京駅→大阪駅、普通車）:
+
+```bash
+curl "https://kosoku-ryokin.com/api/v1/fare?from=35.6812,139.7671&to=34.7025,135.4959&departure=2026-12-20%2010:00" \
+  -H "Authorization: Bearer kr_live_..."
+```
+
+レスポンス例（200）:
+
+```json
+{
+  "from": {
+    "input": "35.6812,139.7671",
+    "ic": { "node_id": "STN-013", "name": "八重洲", "route_name": "八重洲線" },
+    "distance_to_ic_km": 0.2
+  },
+  "to": {
+    "input": "34.7025,135.4959",
+    "ic": { "node_id": "HSN-102", "name": "梅田", "route_name": "11号池田線" },
+    "distance_to_ic_km": 0.8
+  },
+  "vehicle_class": "ordinary",
+  "departure": "2026-12-20T10:00:00+09:00",
+  "distance_km": 510.9,
+  "duration_min": 365,
+  "toll": {
+    "normal": 14560,
+    "etc": 13040,
+    "midnight": 9370,
+    "holiday": null,
+    "applied": 13040,
+    "discount": null
+  },
+  "route": "首都高速道路 → 東名高速道路 → 新東名高速道路 → 伊勢湾岸道 → 東海環状自動車道 → 新名神高速道路 → 京滋バイパス → 第二京阪道路 → 近畿自動車道 → 阪神高速道路",
+  "data_version": "2026-12-17.59"
+}
+```
+
+フィールド:
+
+- `from` / `via`（経由地指定時のみ）/ `to`: 入力値（input）、解決された最寄りIC（ic.node_id / ic.name / ic.route_name）、入力地点からICまでの直線距離km（distance_to_ic_km）
+- `vehicle_class`: 車種コード（light / ordinary / medium / large / extra_large）
+- `departure`: 判定に使った出発日時（ISO 8601、+09:00）
+- `distance_km`: 高速道路の走行距離（km）。算出できない場合はnull
+- `duration_min`: 所要時間の目安（分）。算出できない場合はnull
+- `toll.normal`: 通常料金（円）。算出できない場合はnull
+- `toll.etc`: ETC料金（円）。算出できない場合はnull
+- `toll.midnight`: 深夜割引適用時のETC料金（円）。対象外はnull
+- `toll.holiday`: 休日割引適用時のETC料金（円）。対象外はnull
+- `toll.applied`: 出発日時に実際に適用されるETC料金（円）
+- `toll.discount`: 適用された割引名（`深夜割引` / `休日割引`）。なければnull
+- `route`: 経路の道路名の並び（` → ` 区切り）
+- `data_version`: 料金データの版
+- `details=full` のときだけ追加: `breakdown`（道路ごとの route_id / route_name / company_id / km / fare_share）、`passed`（通過ICの node_id / name / lat / lon、座標がない場合はnull）、`geometry`（通過ICの [緯度, 経度] 配列。道路形状そのものではない）
+
+JavaScript例:
+
+```js
+const res = await fetch(
+  "https://kosoku-ryokin.com/api/v1/fare?" +
+    new URLSearchParams({
+      from: "35.6812,139.7671", // 東京駅
+      to: "34.7025,135.4959", // 大阪駅
+    }),
+  { headers: { Authorization: `Bearer ${process.env.KOSOKU_API_KEY}` } },
+)
+const data = await res.json()
+console.log(data.toll.applied) // 適用ETC料金（円）
+```
+
+### GET /api/v1/nodes — IC検索
+
+IC名の一部から候補を検索し、料金計算に使うnode_idを取得する。
+
+パラメータ:
+
+| 名前 | 必須 | 説明 |
+|---|---|---|
+| q | 必須 | 検索文字列（IC名の一部。例: `名古屋`） |
+
+リクエスト例:
+
+```bash
+curl "https://kosoku-ryokin.com/api/v1/nodes?q=%E5%90%8D%E5%8F%A4%E5%B1%8B" \
+  -H "Authorization: Bearer kr_live_..."
+```
+
+レスポンス例（200）: `nodes` 配列の各要素が候補。
+
+```json
+{
+  "nodes": [
+    {
+      "node_id": "MEIKAN-27",
+      "name": "名古屋",
+      "route": "MEIKAN",
+      "route_name": "名古屋第二環状自動車道（名二環）",
+      "company": "NEXCO_CENTRAL",
+      "kind": "ic",
+      "lat": 35.171722412109375,
+      "lon": 137.0219268798828
+    },
+    {
+      "node_id": "TOMEI-30",
+      "name": "名古屋",
+      "route": "TOMEI",
+      "route_name": "東名高速道路",
+      "company": "NEXCO_CENTRAL",
+      "kind": "ic",
+      "lat": 35.171722412109375,
+      "lon": 137.0219268798828
+    }
+  ]
+}
+```
+
+- `kind`: 種別（`ic`、`jct` など）
+- `lat` / `lon`: 緯度・経度。取得できない場合はnull
+
+## エラー
+
+エラー時は次の形式で返す:
+
+```json
+{ "error": { "code": "unauthorized", "message": "APIキーが必要です" } }
+```
+
+| ステータス | codeの例 | 意味 |
+|---|---|---|
+| 400 | missing_point / invalid_coordinates / invalid_vehicle / ambiguous_ic | パラメータ不正。同名ICが離れた場所に複数ある場合は error.candidates に候補一覧が入るので、緯度経度かnode_idで指定し直す |
+| 401 | unauthorized | APIキーがない、または無効 |
+| 403 | quota_exceeded | 契約停止中、または月間上限到達 |
+| 404 | ic_not_found / route_not_found | ICが見つからない、または区間の料金データがない |
+| 429 | rate_limited | レート制限超過。1分待って再試行 |
+| 500 / 502 / 503 | upstream_error / not_configured | サーバー側のエラー。時間をおいて再試行。課金対象外 |
+
+## 注意
+
+- 緯度経度は日本の範囲内（緯度20〜46、経度122〜154）のみ受け付ける
+- 料金は目安。実際の料金は各道路事業者の公表料金が優先する
+- 問い合わせ: support@kosoku-ryokin.com
+- 利用規約: https://kosoku-ryokin.com/legal/terms/

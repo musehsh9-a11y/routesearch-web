@@ -83,12 +83,17 @@ export default function ApiDocsPage() {
             キーはサーバー側でのみ使い、ブラウザやモバイルアプリに埋め込まないでください。
           </p>
           <Code>{`Authorization: Bearer kr_live_...`}</Code>
-          <p>
-            仕様はOpenAPI形式でも公開しています：
+          <p className="rounded-lg border border-slate-200 bg-white p-4">
+            <span className="font-bold text-slate-900">AIに渡す用：</span>
+            ChatGPTやClaudeに仕様を渡してコードを書かせる場合は、
+            <a href="/llms.txt" className="font-bold text-primary hover:underline">
+              llms.txt
+            </a>
+            （仕様まとめ）と
             <a href="/openapi.json" className="font-bold text-primary hover:underline">
               openapi.json
             </a>
-            （Swagger UIやPostmanにそのまま読み込めます）
+            （OpenAPI 3.1、ChatGPTのActions／GPTsやSwagger UI、Postmanにそのままインポート可）をどうぞ。
           </p>
         </section>
 
@@ -171,7 +176,7 @@ export default function ApiDocsPage() {
           <Code>{`curl "https://kosoku-ryokin.com/api/v1/nodes?q=%E5%90%8D%E5%8F%A4%E5%B1%8B" \\
   -H "Authorization: Bearer kr_live_..."`}</Code>
           <p>
-            レスポンスは候補の配列で、各要素にnode_id、名称、路線、事業者、種別（IC／スマートIC等）、
+            レスポンスは<code className="rounded bg-slate-200 px-1.5 py-0.5 text-[13px]">{"{ \"nodes\": [...] }"}</code>形式で、各要素にnode_id、名称、路線、事業者、種別（IC／スマートIC等）、
             緯度・経度（取得できる場合）を含みます。
           </p>
         </section>
