@@ -100,61 +100,8 @@ export default async function IcPage({
             {hub.name}ICの高速料金一覧
           </h1>
           <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
-            {hub.name}IC（{hub.route_name}・{hub.area}）から主要ICまでの、普通車の高速料金一覧です。
-            ETC料金・通常料金・距離・所要時間の目安を、近い順に並べています。
-            区間名を押すと深夜割引・休日割引やガソリン代まで確認できます。
+            {hub.name}IC（{hub.route_name}・{hub.area}）から主要IC{rows.length}か所までの普通車料金を、近い順に並べています。
           </p>
-          <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-slate-500">
-            普通車／平日昼間／税込。{pairsFetchedDate && <>{pairsFetchedDate}時点の料金データ。</>}
-            出典：各道路会社が公表する料金表をもとに算出（
-            <Link href="/about/" className="font-bold text-primary hover:underline">算出方法</Link>
-            ）。
-          </p>
-          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
-            {hub.name}ICは{hub.route_name}（{hub.area}）のインターチェンジです。
-            主要IC{rows.length}か所への料金を掲載しています。
-            {cheapest && (
-              <>
-                一番安いのは{cheapest.hub.name}ICでETC {yen(cheapest.data!.fares.etc)}、
-              </>
-            )}
-            {farthest && (
-              <>
-                一番遠いのは{farthest.hub.name}IC（{kmText(farthest.data!.distance_km)}）で
-                ETC {yen(farthest.data!.fares.etc)}です。
-              </>
-            )}
-            {sameRoute.length > 0 && (
-              <>
-                同じ{hub.route_name}の主要ICは
-                {sameRoute.map((h, i) => (
-                  <span key={h.slug}>
-                    {i > 0 && "・"}
-                    <Link href={`/ic/${h.slug}/`} className="font-bold text-primary hover:underline">
-                      {h.name}IC
-                    </Link>
-                  </span>
-                ))}
-                です。
-              </>
-            )}
-          </p>
-          {nearby.length > 0 && (
-            <p className="mt-2 text-sm text-slate-600">
-              近くのIC：
-              {nearby.map((r, i) => (
-                <span key={r.hub.slug}>
-                  {i > 0 && " ／ "}
-                  <Link
-                    href={`/route/${pairSlug(slug, r.hub.slug)}/`}
-                    className="font-bold text-primary hover:underline"
-                  >
-                    {r.hub.name}IC（{kmText(r.data!.distance_km)}・ETC {yen(r.data!.fares.etc)}）
-                  </Link>
-                </span>
-              ))}
-            </p>
-          )}
         </div>
 
         <section aria-label="料金一覧" className="flex flex-col gap-3">
@@ -202,6 +149,64 @@ export default async function IcPage({
           </div>
         </section>
 
+        <div className="flex flex-col gap-2">
+          <p className="max-w-3xl text-sm leading-relaxed text-slate-600">
+            {hub.name}IC（{hub.route_name}・{hub.area}）から主要ICまでの、普通車の高速料金一覧です。
+            ETC料金・通常料金・距離・所要時間の目安を、近い順に並べています。
+            区間名を押すと深夜割引・休日割引やガソリン代まで確認できます。
+          </p>
+          <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-slate-500">
+            普通車／平日昼間／税込。{pairsFetchedDate && <>{pairsFetchedDate}時点の料金データ。</>}
+            出典：各道路会社が公表する料金表をもとに算出（
+            <Link href="/about/" className="font-bold text-primary hover:underline">算出方法</Link>
+            ）。
+          </p>
+          <p className="max-w-3xl text-sm leading-relaxed text-slate-600">
+            {hub.name}ICは{hub.route_name}（{hub.area}）のインターチェンジです。
+            主要IC{rows.length}か所への料金を掲載しています。
+            {cheapest && (
+              <>
+                一番安いのは{cheapest.hub.name}ICでETC {yen(cheapest.data!.fares.etc)}、
+              </>
+            )}
+            {farthest && (
+              <>
+                一番遠いのは{farthest.hub.name}IC（{kmText(farthest.data!.distance_km)}）で
+                ETC {yen(farthest.data!.fares.etc)}です。
+              </>
+            )}
+            {sameRoute.length > 0 && (
+              <>
+                同じ{hub.route_name}の主要ICは
+                {sameRoute.map((h, i) => (
+                  <span key={h.slug}>
+                    {i > 0 && "・"}
+                    <Link href={`/ic/${h.slug}/`} className="font-bold text-primary hover:underline">
+                      {h.name}IC
+                    </Link>
+                  </span>
+                ))}
+                です。
+              </>
+            )}
+          </p>
+          {nearby.length > 0 && (
+            <p className="mt-2 text-sm text-slate-600">
+              近くのIC：
+              {nearby.map((r, i) => (
+                <span key={r.hub.slug}>
+                  {i > 0 && " ／ "}
+                  <Link
+                    href={`/route/${pairSlug(slug, r.hub.slug)}/`}
+                    className="font-bold text-primary hover:underline"
+                  >
+                    {r.hub.name}IC（{kmText(r.data!.distance_km)}・ETC {yen(r.data!.fares.etc)}）
+                  </Link>
+                </span>
+              ))}
+            </p>
+          )}
+        </div>
         <p className="text-xs leading-relaxed text-slate-500">
           ※料金は普通車の目安です。実際の料金は走行経路や割引の適用条件によって変わる場合があります。
           正確な情報は各道路事業者の公式サイトをご確認ください。

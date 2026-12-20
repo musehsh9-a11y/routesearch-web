@@ -1,0 +1,58 @@
+name: Monthly fare sync from R2 shards
+# 月1回、R2の事前計算シャード（読み取り専用）から静的ページ用料金を生成し、
+# 差分があればコミットしてデプロイする。差分が無ければ何もしない。
+on:
+  schedule:
+    - cron: "0 19 1 * *" # 毎月2日 04:00 JST
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Generate pairs from R2 shards (read-only)
+        run: node --experimental-transform-types scripts/gen-pairs-from-shards.ts
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Check diff (ignore fetchedAt)
+        id: diff
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, os
+          changed = 0
+          for f in ["data/pairs.json", "data/pairs-vehicles.json"]:
+              old = json.loads(subprocess.check_output(["git", "show", f"HEAD:{f}"]))["pairs"]
+              new = json.load(open(f))["pairs"]
+              changed += sum(1 for k in set(old) | set(new) if old.get(k) != new.get(k))
+          print(f"changed pairs: {changed}")
+          open(os.environ["GITHUB_OUTPUT"], "a").write(f"changed={changed}\n")
+          PY
+      - name: Build (updates sitemap lastmod)
+        if: steps.diff.outputs.changed != '0'
+        run: npm run build
+        env:
+          NEXT_PUBLIC_GA_ID: ${{ vars.NEXT_PUBLIC_GA_ID }}
+      - name: Commit and push
+        if: steps.diff.outputs.changed != '0'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/pairs.json data/pairs-vehicles.json data/lastmod.json
+          git commit -m "料金データ月次同期（R2シャードから生成、${{ steps.diff.outputs.changed }}区間変更）"
+          git push
+      - name: Deploy with Wrangler
+        if: steps.diff.outputs.changed != '0'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          wranglerVersion: "4"
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
