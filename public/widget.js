@@ -5,6 +5,8 @@
 // 任意で data-from / data-to に初期値を入れられる（地名 or IC名）。
 // 入力中はIC候補（ic-nodes.jsonを一度だけ取得してローカル検索、即時表示）と
 // 地名候補（/api/geocode、150msデバウンス後に後から追加）を表示する。
+// 日本語入力の変換中（IME）も変換中の文字列でそのまま検索する。
+// 変換確定まで待つと、特にiOSではエンターを押すまで候補が出ないため。
 (function () {
   "use strict";
   var script = document.currentScript;
@@ -221,6 +223,8 @@
         timer: null,      // 地名候補のデバウンス
         icTimer: null,    // APIフォールバック時のデバウンス
         seq: 0,
+        composing: false, // IME変換中かどうか（compositionstart/endで追跡）
+        compositionEndedAt: 0, // 直近の変換確定時刻（確定Enterの誤判定防止）
       };
 
       field.close = function () {
@@ -294,6 +298,12 @@
           field.close();
           return;
         }
+        // 候補を選んだ直後（変換中にタップした場合のcompositionend等）に
+        // 同じ文字列で検索し直して候補を開き直さない
+        if (field.coord && q === field.label) {
+          field.close();
+          return;
+        }
         var seq = ++field.seq;
         clearTimeout(field.timer);
         clearTimeout(field.icTimer);
@@ -337,13 +347,22 @@
 
       // フォーカスした時点でIC一覧の取得を始めておく
       input.addEventListener("focus", function () { loadIcNodes(); });
-      input.addEventListener("input", function (e) {
-        if (e.isComposing) return;
-        search();
+      // IME変換中も変換中の文字列で検索する（確定を待たない）。
+      // IC候補はローカル検索で即時、地名候補は150msデバウンスで後追い。
+      input.addEventListener("input", search);
+      input.addEventListener("compositionstart", function () {
+        field.composing = true;
       });
-      input.addEventListener("compositionend", search);
+      input.addEventListener("compositionend", function () {
+        field.composing = false;
+        field.compositionEndedAt = Date.now();
+        search(); // 確定した文字列でも検索し直す
+      });
       input.addEventListener("keydown", function (e) {
-        if (e.isComposing) return;
+        // 変換中のキー操作はIME側のもの（候補選択・変換確定など）。
+        // keyCode 229は変換中を示す旧来の値で、isComposingが
+        // 立たない環境（iOS Safari等）への保険。
+        if (e.isComposing || e.keyCode === 229 || field.composing) return;
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
           if (dropdown.hidden || field.items.length === 0) return;
           e.preventDefault();
@@ -353,6 +372,9 @@
             : (field.active - 1 + n) % n;
           render();
         } else if (e.key === "Enter") {
+          // compositionendがkeydownより先に来る環境では、変換確定の
+          // Enterがここに届く。確定直後のEnterは計算・選択に使わない。
+          if (Date.now() - field.compositionEndedAt < 50) return;
           if (!dropdown.hidden && field.active >= 0) {
             e.preventDefault();
             field.select(field.items[field.active]);
