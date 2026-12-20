@@ -7,7 +7,7 @@ import { ApiSignup } from "@/components/api-signup"
 export const metadata: Metadata = {
   title: "高速料金API",
   description:
-    "出発ICと到着IC、車種、出発日時から高速道路のETC料金・通常料金・深夜割引・休日割引、距離、経路内訳を返す高速料金API。料金プラン案とドキュメントを公開しています。",
+    "出発地と目的地の緯度経度から高速道路のETC料金・通常料金・深夜割引・休日割引、距離、経路内訳を返す高速料金API。料金プランとドキュメントを公開しています。",
   alternates: { canonical: "/developers/" },
 }
 
@@ -18,7 +18,7 @@ const PLANS = [
     quota: "5,000回/月",
     rate: "60回/分",
     overage: "上限で停止（超過課金なし）",
-    note: "動作確認・個人開発向け。商用利用は不可の予定です。",
+    note: "動作確認・個人開発向け。商用利用は不可です。",
   },
   {
     name: "Standard",
@@ -57,9 +57,50 @@ const FEATURES = [
   },
 ]
 
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebAPI",
+  name: "高速料金API",
+  description:
+    "出発地と目的地の緯度経度から高速道路のETC料金・通常料金・深夜割引・休日割引、距離、経路内訳を返すAPI。",
+  url: "https://kosoku-ryokin.com/developers/",
+  documentation: "https://kosoku-ryokin.com/developers/docs/",
+  provider: {
+    "@type": "Person",
+    name: "平井悠貴",
+  },
+  offers: [
+    {
+      "@type": "Offer",
+      name: "Free",
+      price: "0",
+      priceCurrency: "JPY",
+      description: "5,000回/月まで無料。商用利用は不可。",
+    },
+    {
+      "@type": "Offer",
+      name: "Standard",
+      price: "980",
+      priceCurrency: "JPY",
+      description: "月額980円（税込）で150,000回/月。商用利用可。",
+    },
+    {
+      "@type": "Offer",
+      name: "Pro",
+      price: "4980",
+      priceCurrency: "JPY",
+      description: "月額4,980円（税込）で1,000,000回/月。商用利用可。",
+    },
+  ],
+}
+
 export default function DevelopersPage() {
   return (
     <div className="min-h-svh bg-[#f7f8fa]">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <SiteHeader showAppBanner={false} />
       <main className="mx-auto flex max-w-5xl flex-col gap-10 px-4 pb-14 pt-8 text-sm leading-relaxed text-slate-700">
         <section className="flex flex-col gap-3">
@@ -73,7 +114,7 @@ export default function DevelopersPage() {
             出発地と目的地の緯度経度を渡すだけで、高速道路のETC料金、通常料金、
             深夜割引、休日割引、距離、経路内訳をJSONで返すAPIです。
             本サイトとiPhoneアプリ「高速料金計算」で使っている計算エンジンを、
-            そのまま外部サービスから呼べる形で提供する予定です。
+            そのまま外部サービスから呼べる形で提供しています。
           </p>
           <div className="flex flex-wrap gap-3">
             <Link
@@ -122,7 +163,7 @@ export default function DevelopersPage() {
 
         <section className="flex flex-col gap-4">
           <h2 className="border-l-4 border-primary pl-2.5 text-lg font-extrabold text-[#0f2a52]">
-            料金プラン（案）
+            料金プラン
           </h2>
           <div className="grid gap-3 sm:grid-cols-3">
             {PLANS.map((p) => (
@@ -142,8 +183,8 @@ export default function DevelopersPage() {
             ))}
           </div>
           <ul className="list-disc pl-5 text-xs text-slate-500">
-            <li>価格はすべて案で、提供開始時に確定します。税込／税別の扱いも開始時に明示します。</li>
-            <li>月1,000,000回を超える利用は個別相談の予定です。</li>
+            <li>価格はすべて税込です。有料プランでは商用利用が可能です。</li>
+            <li>月1,000,000回を超える利用は個別相談です。</li>
             <li>超過課金はProプランのみで、初期状態はオフ（上限到達で停止）。必要な場合のみ有効化できる形を予定しています。他のプランは上限で停止し、超過分は請求しません。</li>
             <li>決済はクレジットカード（Stripe）です。下のフォームからメールアドレスを登録すると、APIキーを発行できます。</li>
           </ul>
