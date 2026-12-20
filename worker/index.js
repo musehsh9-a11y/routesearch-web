@@ -92,12 +92,96 @@ const FARE_UNCONNECTED_NODES = [
   { node_id: "SANIN_KINKI-13", name: "佐津", yomi: "さつ" },
   // ハーバーハイウェイ（神戸市、1区間150円・2区間300円）。阪神高速との
   // 乗継割引はなく別途料金が必要で、一般道経由乗継も割引対象のため
-  // 一律加算はしない。明示経由時の区間数（1/2区間）が端点だけでは
-  // 確定できないため加算は未実装で、候補に出さず portal 接続もしない。
+  // 一律加算はしない。via にランプを明示した場合のみ加算する
+  // （parseHarborVia）。端点・候補としては出さず portal 接続もしない。
   { node_id: "HARBOR-01", name: "新港ランプ", yomi: "しんこうらんぷ" },
   { node_id: "HARBOR-02", name: "摩耶ランプ", yomi: "まやらんぷ" },
   { node_id: "HARBOR-03", name: "高羽ランプ", yomi: "たかはらんぷ" },
+  // 富士吉田・中央道側は中央道と一般道の連絡が無く端点にできない
+  // （no_general_access）。一般道出入りは双子の東富士五湖道路側
+  // （HIGASHI_FUJIGOKO-04）が担い、そちらは候補に残る。同名・同読みの
+  // ため名前指定は双子側に解決される。
+  { node_id: "CHUO_FUJIYOSHIDA-13", name: "富士吉田", yomi: "ふじよしだ" },
+  // 六甲北有料道路（2026-12-20収録、pair_network＋確定ペアのみ）。
+  // 事前計算・KV同期（2027-01-01以降）まではゲートウェイが回答できない
+  // ため候補に出さない。上津・神戸三田接続と大沢発着×北側は料金
+  // 未確定で未収録。
+  { node_id: "ROKKOKITA-KARATO", name: "唐櫃", yomi: "からと" },
+  { node_id: "ROKKOKITA-YANAGITANI-RAMP", name: "柳谷ランプ", yomi: "やなぎたにらんぷ" },
+  { node_id: "ROKKOKITA-YOSHIO", name: "吉尾", yomi: "よしお" },
+  { node_id: "ROKKOKITA-OZO", name: "大沢", yomi: "おおぞう" },
+  { node_id: "ROKKOKITA-NAGAO", name: "長尾", yomi: "ながお" },
 ]
+
+// ハーバーハイウェイ明示加算。via に入口・出口ランプを2つ書く形を正と
+// する（via=HARBOR-01;HARBOR-03 で2区間300円、名前指定も可）。
+// ランプ1つだけでは区間数が決まらないため 400 で弾き、
+// harbor_sections=1|2 の明示がある場合のみ受ける。推測で加算しない。
+const HARBOR_RAMPS = {
+  "HARBOR-01": { ord: 1, name: "新港ランプ" },
+  "HARBOR-02": { ord: 2, name: "摩耶ランプ" },
+  "HARBOR-03": { ord: 3, name: "高羽ランプ" },
+}
+const HARBOR_NAME_TO_ID = Object.fromEntries(
+  Object.entries(HARBOR_RAMPS).map(([id, r]) => [r.name, id]),
+)
+const HARBOR_SECTION_YEN = 150
+
+function parseHarborVia(viaInputs, searchParams) {
+  const markers = []
+  const rest = []
+  for (const v of viaInputs) {
+    const id = HARBOR_RAMPS[v] ? v : HARBOR_NAME_TO_ID[v]
+    if (id) markers.push(id)
+    else rest.push(v)
+  }
+  const sectionsParam = searchParams.get("harbor_sections")
+  if (markers.length === 0 && !sectionsParam) {
+    return { viaInputs: rest, harbor: null }
+  }
+  if (new Set(markers).size !== markers.length || markers.length > 2) {
+    return { error: apiError(400, "harbor_via_invalid",
+      "ハーバーハイウェイのランプ指定は入口・出口の2つまでです") }
+  }
+  let sections = null
+  if (markers.length === 2) {
+    sections = Math.abs(
+      HARBOR_RAMPS[markers[0]].ord - HARBOR_RAMPS[markers[1]].ord)
+  } else if (sectionsParam === "1" || sectionsParam === "2") {
+    sections = Number(sectionsParam)
+  } else if (sectionsParam) {
+    return { error: apiError(400, "harbor_via_invalid",
+      "harbor_sections は 1 または 2 です") }
+  }
+  if (!sections) {
+    return { error: apiError(400, "harbor_sections_ambiguous",
+      "ハーバーハイウェイの区間数が確定できません。" +
+      "入口・出口のランプを2つ指定するか harbor_sections=1|2 を付けてください") }
+  }
+  return {
+    viaInputs: rest,
+    harbor: { sections, yen: HARBOR_SECTION_YEN * sections },
+  }
+}
+
+function applyHarborSurcharge(body, harbor) {
+  if (!harbor) return
+  for (const key of ["normal", "etc", "midnight", "holiday", "applied"]) {
+    if (body.toll[key] != null) body.toll[key] += harbor.yen
+  }
+  body.toll.harbor_sections = harbor.sections
+  body.toll.harbor_surcharge_yen = harbor.yen
+  if (Array.isArray(body.breakdown)) {
+    body.breakdown.push({
+      route_id: "HARBOR_HIGHWAY",
+      route_name: "ハーバーハイウェイ",
+      company_id: "KOBE_CITY",
+      km: null, // 区間距離の公式値未取得。推測距離を入れない
+      fare_share: harbor.yen,
+    })
+  }
+  // distance_km / duration_min は変更しない（同上）
+}
 
 // 滝室坂道路（波野〜一の宮、6.3km・無料、2026-11-28開通）は既存高速網
 // から孤立している。両端点がこの組の場合のみ Web 層でローカル合成し
@@ -119,7 +203,71 @@ function naminoLeg(fromId, toId) {
       company_id: "MLIT", km: 6.3, fare_share: 0,
     }],
     passed: [fromId, toId].map((id) => ({ node_id: id, name: NAMINO_NAMES[id] })),
-    data_version: "2026-12-20.61",
+    data_version: "2026-12-20.62",
+  }
+}
+
+// 松江だんだん道路（川津・西尾・津田、無料）はエンジン graph に収録済み
+// だが、事前計算シャード再生成（2027-01-01以降）まではゲートウェイが
+// 新ノード発着に回答できない。松江JCT（SUPP-J33-28）発着のゲートウェイ
+// 回答に無料区間の距離を足して Web 層で合成し、候補に出す。津田は
+// 西尾・川津方面出入口のみのハーフICで、松江JCT方面への出入りは不可。
+const MATSUE_DANDAN = {
+  "MATSUE_DANDAN-KAWATSU": { name: "川津", kmFromJct: 5.2, ord: 1 },
+  "MATSUE_DANDAN-NISHIO": { name: "西尾", kmFromJct: 2.6, ord: 2 },
+  "MATSUE_DANDAN-TSUDA": { name: "津田", kmFromJct: 0.9, ord: 3 },
+}
+const MATSUE_JCT = "SUPP-J33-28"
+function matsueBreakdownRow(km) {
+  return {
+    route_id: "MATSUE_DANDAN", route_name: "松江だんだん道路",
+    company_id: "SHIMANE_PREF", km, fare_share: 0,
+  }
+}
+// 松江だんだん道路内・発着の leg を合成する。対象外は null、
+// 方向制限違反は { forbidden: true }、ゲートウェイ失敗は { status }。
+async function matsueLeg(env, fromId, toId, vehicleClass, departure) {
+  const f = MATSUE_DANDAN[fromId]
+  const t = MATSUE_DANDAN[toId]
+  if (!f && !t) return null
+  if (f && t) {
+    const km = Math.round(Math.abs(f.kmFromJct - t.kmFromJct) * 10) / 10
+    const between = Object.entries(MATSUE_DANDAN)
+      .filter(([, n]) => n.ord >= Math.min(f.ord, t.ord) && n.ord <= Math.max(f.ord, t.ord))
+      .sort((a, b) => (f.ord < t.ord ? a[1].ord - b[1].ord : b[1].ord - a[1].ord))
+    return {
+      fares: { normal: 0, etc: 0, midnight: 0, holiday: 0 },
+      applied: { etc: 0, basis: null },
+      distance_km: km,
+      breakdown: [matsueBreakdownRow(km)],
+      passed: between.map(([id, n]) => ({ node_id: id, name: n.name })),
+      data_version: "2026-12-20.62",
+    }
+  }
+  // 津田⇔松江JCT方面は出入り不可
+  if (fromId === "MATSUE_DANDAN-TSUDA" || toId === "MATSUE_DANDAN-TSUDA") {
+    return { forbidden: true }
+  }
+  const { status, data } = await callGatewayFare(
+    env, f ? MATSUE_JCT : fromId, t ? MATSUE_JCT : toId, vehicleClass, departure,
+  )
+  if (status !== 200 || !data) return { status }
+  const node = f ?? t
+  const chain = Object.entries(MATSUE_DANDAN)
+    .filter(([, n]) => n.ord >= node.ord)
+    .sort((a, b) => (f ? a[1].ord - b[1].ord : b[1].ord - a[1].ord))
+    .map(([id, n]) => ({ node_id: id, name: n.name }))
+  return {
+    ...data,
+    distance_km: data.distance_km == null
+      ? null
+      : Math.round((data.distance_km + node.kmFromJct) * 10) / 10,
+    breakdown: f
+      ? [matsueBreakdownRow(node.kmFromJct), ...(data.breakdown ?? [])]
+      : [...(data.breakdown ?? []), matsueBreakdownRow(node.kmFromJct)],
+    passed: f
+      ? [...chain, ...(data.passed ?? [])]
+      : [...(data.passed ?? []), ...chain],
   }
 }
 
@@ -525,7 +673,11 @@ async function friendlyFare(url, env) {
     })
   }
   const departure = parseDeparture(q.get("departure"))
-  const viaInputs = (q.get("via") ?? "").split(";").map((v) => v.trim()).filter(Boolean)
+  const viaInputsRaw = (q.get("via") ?? "").split(";").map((v) => v.trim()).filter(Boolean)
+  // ハーバーマーカーは resolvePoint（未接続として弾く）に渡す前に除去する
+  const harborParsed = parseHarborVia(viaInputsRaw, q)
+  if (harborParsed.error) return harborParsed.error
+  const viaInputs = harborParsed.viaInputs
   const points = []
   for (const input of [q.get("from"), ...viaInputs, q.get("to")]) {
     const resolved = await resolvePoint(input, url, env)
@@ -545,6 +697,27 @@ async function friendlyFare(url, env) {
     if (NAMINO_PAIR.includes(fromId) || NAMINO_PAIR.includes(toId)) {
       const node = NAMINO_PAIR.includes(fromId) ? points[i].node : points[i + 1].node
       return unconnectedError({ name: NAMINO_NAMES[node.node_id] ?? node.name })
+    }
+    const matsue = await matsueLeg(env, fromId, toId, vehicleClass, departure)
+    if (matsue) {
+      if (matsue.forbidden) {
+        return apiError(
+          404,
+          "route_not_found",
+          `${points[i].node.name}ICから${points[i + 1].node.name}ICへは出入りできません（方面制限・出入口廃止等）`,
+        )
+      }
+      if (matsue.status) {
+        return apiError(
+          matsue.status === 404 ? 404 : 502,
+          matsue.status === 404 ? "route_not_found" : "upstream_error",
+          matsue.status === 404
+            ? `${points[i].node.name}ICから${points[i + 1].node.name}ICの料金データが見つかりません`
+            : "料金計算に失敗しました",
+        )
+      }
+      legs.push(matsue)
+      continue
     }
     const hard = hardViolation(fromId, toId, restrictions) ??
       (isDotoForbiddenPair(fromId, toId) ? "doto_half_jct" : null)
@@ -644,6 +817,7 @@ async function friendlyFare(url, env) {
       .filter((entry) => entry.lat != null && entry.lon != null)
       .map((entry) => [entry.lat, entry.lon])
   }
+  applyHarborSurcharge(body, harborParsed.harbor)
   return Response.json(body)
 }
 
@@ -726,7 +900,8 @@ async function searchNodesByYomi(q, env, url) {
 function isFriendlyFare(url) {
   if (url.pathname !== "/api/fare") return false
   const q = url.searchParams
-  if (q.get("format") === "simple" || q.has("via") || q.has("vehicle")) return true
+  if (q.get("format") === "simple" || q.has("via") || q.has("vehicle") ||
+      q.has("harbor_sections")) return true
   const from = (q.get("from") ?? "").trim()
   const to = (q.get("to") ?? "").trim()
   // node_id 同士は従来形式（計算機UI用）として素通しする
@@ -830,6 +1005,39 @@ export default {
             { status: 404 },
           )
         }
+        // 松江だんだん道路発着は事前計算再生成まで Web 層で合成する
+        // （計算機UIの node_id 形式にも同じ形で返す）
+        const matsue = await matsueLeg(
+          env, fromId, toId,
+          url.searchParams.get("class") ?? "ordinary",
+          parseDeparture(url.searchParams.get("departure")),
+        )
+        if (matsue) {
+          if (matsue.forbidden) {
+            return Response.json(
+              { error: "fare_not_available", reason: "exit_direction_not_allowed: MATSUE_DANDAN-TSUDA" },
+              { status: 404 },
+            )
+          }
+          if (matsue.status) {
+            return Response.json(
+              { error: "fare_not_available" },
+              { status: matsue.status === 404 ? 404 : 502 },
+            )
+          }
+          const view = (id) => MATSUE_DANDAN[id]
+            ? { node_id: id, name: MATSUE_DANDAN[id].name, route: "MATSUE_DANDAN", company: "SHIMANE_PREF" }
+            : (id === fromId ? matsue.from : matsue.to)
+          return Response.json({
+            ...matsue,
+            from: view(fromId),
+            to: view(toId),
+            vehicle_class: url.searchParams.get("class") ?? "ordinary",
+            duration_min: matsue.distance_km == null
+              ? null
+              : Math.round((matsue.distance_km / 84) * 60),
+          })
+        }
         aliasFrom = GATEWAY_ALIAS[fromId] ? fromId : null
         aliasTo = GATEWAY_ALIAS[toId] ? toId : null
       }
@@ -930,4 +1138,5 @@ export default {
 export const __restrictionsTest = {
   hardViolation, applyRestrictions, ordSignRes,
   isNaminoPair, naminoLeg, isDotoForbiddenPair, NAMINO_PAIR,
+  parseHarborVia, applyHarborSurcharge, matsueLeg, MATSUE_DANDAN,
 }

@@ -59,3 +59,58 @@ test("本別JCTハーフ: 釧路方面⇔足寄は不可、池田⇔足寄は可
   assert.equal(isDotoForbiddenPair("DOTO-11", "DOTO-13"), false)
   assert.equal(isDotoForbiddenPair("DOTO-12", "SUPP-FREE19-131"), false)
 })
+
+const { parseHarborVia, applyHarborSurcharge, matsueLeg } = __restrictionsTest
+
+test("ハーバー加算: ランプ2つ明示で区間数×150円", () => {
+  const q = new URLSearchParams()
+  const two = parseHarborVia(["HARBOR-01", "HARBOR-03"], q)
+  assert.deepEqual(two.harbor, { sections: 2, yen: 300 })
+  assert.deepEqual(two.viaInputs, [])
+  const one = parseHarborVia(["新港ランプ", "摩耶ランプ", "宝町"], q)
+  assert.deepEqual(one.harbor, { sections: 1, yen: 150 })
+  assert.deepEqual(one.viaInputs, ["宝町"])
+  const none = parseHarborVia(["宝町"], q)
+  assert.equal(none.harbor, null)
+})
+
+test("ハーバー加算: ランプ1つは400、harbor_sections明示時のみ受ける", async () => {
+  const ambiguous = parseHarborVia(["HARBOR-02"], new URLSearchParams())
+  assert.equal(ambiguous.error.status, 400)
+  assert.equal((await ambiguous.error.json()).error.code, "harbor_sections_ambiguous")
+  const explicit = parseHarborVia(["HARBOR-02"], new URLSearchParams("harbor_sections=2"))
+  assert.deepEqual(explicit.harbor, { sections: 2, yen: 300 })
+  const invalid = parseHarborVia(["HARBOR-02"], new URLSearchParams("harbor_sections=3"))
+  assert.equal(invalid.error.status, 400)
+  const dup = parseHarborVia(["HARBOR-01", "HARBOR-01"], new URLSearchParams())
+  assert.equal(dup.error.status, 400)
+})
+
+test("ハーバー加算: 全料金に同額加算、nullは維持、breakdown行追加", () => {
+  const body = {
+    toll: { normal: null, etc: 390, midnight: 390, holiday: 390, applied: 390 },
+    breakdown: [],
+  }
+  applyHarborSurcharge(body, { sections: 2, yen: 300 })
+  assert.equal(body.toll.normal, null)
+  assert.equal(body.toll.etc, 690)
+  assert.equal(body.toll.applied, 690)
+  assert.equal(body.toll.harbor_sections, 2)
+  assert.equal(body.toll.harbor_surcharge_yen, 300)
+  assert.equal(body.breakdown[0].route_id, "HARBOR_HIGHWAY")
+  assert.equal(body.breakdown[0].fare_share, 300)
+  assert.equal(body.breakdown[0].km, null)
+})
+
+test("松江だんだん道路: 内部区間は無料合成、津田のJCT方面は不可", async () => {
+  const leg = await matsueLeg(null, "MATSUE_DANDAN-KAWATSU", "MATSUE_DANDAN-TSUDA", "ordinary", "2026-12-21T10:00:00+09:00")
+  assert.equal(leg.fares.etc, 0)
+  assert.equal(leg.distance_km, 4.3)
+  assert.deepEqual(leg.passed.map((n) => n.node_id),
+    ["MATSUE_DANDAN-KAWATSU", "MATSUE_DANDAN-NISHIO", "MATSUE_DANDAN-TSUDA"])
+  const forbidden = await matsueLeg(null, "MATSUE_DANDAN-TSUDA", "TWN-OKAYAMA-05", "ordinary", "2026-12-21T10:00:00+09:00")
+  assert.equal(forbidden.forbidden, true)
+  const forbidden2 = await matsueLeg(null, "TWN-OKAYAMA-05", "MATSUE_DANDAN-TSUDA", "ordinary", "2026-12-21T10:00:00+09:00")
+  assert.equal(forbidden2.forbidden, true)
+  assert.equal(await matsueLeg(null, "SANIN-27", "TWN-OKAYAMA-05", "ordinary", "2026-12-21T10:00:00+09:00"), null)
+})
