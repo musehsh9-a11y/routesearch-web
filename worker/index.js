@@ -60,7 +60,8 @@ async function geocode(url) {
 // 緯度経度（"35.6812,139.7671"）・IC名・format=simple のときだけこちらで解決して平らなJSONを返す。
 let icNodesCache = null
 
-// 料金計算に未接続のノード（2026-12-20 ノード全数調査で登録した8件）。
+// 料金計算に未接続のノード（2026-12-20 ノード全数調査で登録した8件＋
+// 同日公式照合で追加した12件＝早坂町と山陰近畿自動車道の供用中無料区間11件）。
 // エンジン側の料金接続（エッジ分割・料金ペア登録・事前計算再生成）が
 // 済むまでは検索候補に出さない。候補に出るのに404になる状態を避けるため。
 // public/ic-nodes.json からも外してある（ウィジェット・トップフォームの
@@ -77,7 +78,38 @@ const FARE_UNCONNECTED_NODES = [
   { node_id: "SANEN-HAMAMATSU-INASA-KITA", name: "浜松いなさ北", yomi: "はままついなさきた" },
   { node_id: "HAKODATE_ESASHI-HOKUTO", name: "北斗追分", yomi: "ほくとおいわけ" },
   { node_id: "ABUKUMA-TAKINE", name: "滝根", yomi: "たきね" },
+  { node_id: "DEJIMA-02", name: "早坂町", yomi: "はやさかまち" },
+  { node_id: "SANIN_KINKI-03", name: "福部", yomi: "ふくべ" },
+  { node_id: "SANIN_KINKI-04", name: "大谷", yomi: "おおたに" },
+  { node_id: "SANIN_KINKI-05", name: "岩美", yomi: "いわみ" },
+  { node_id: "SANIN_KINKI-06", name: "浦富", yomi: "うらどめ" },
+  { node_id: "SANIN_KINKI-07", name: "東浜", yomi: "ひがしはま" },
+  { node_id: "SANIN_KINKI-08", name: "居組", yomi: "いぐみ" },
+  { node_id: "SANIN_KINKI-09", name: "新温泉浜坂", yomi: "しんおんせんはまさか" },
+  { node_id: "SANIN_KINKI-10", name: "久斗", yomi: "くど" },
+  { node_id: "SANIN_KINKI-11", name: "余部", yomi: "あまるべ" },
+  { node_id: "SANIN_KINKI-12", name: "香住", yomi: "かすみ" },
+  { node_id: "SANIN_KINKI-13", name: "佐津", yomi: "さつ" },
 ]
+
+// 高速八重洲線の長期閉鎖（2025-04-05〜2035年度、首都高公式）で利用できない
+// 出入口。検索候補・最寄りIC解決から外し（ic-nodes.json からも除外済み）、
+// 直接指定時は閉鎖中である旨を返す。東銀座出口・汐留出入口は利用可能なため
+// 対象外。ノード自体はエンジン側 nodes.json と node-meta.json に残してある。
+// 復帰手順: 再開したら ic-nodes.json に行を戻し、このリストから消す。
+const CLOSED_NODES = [
+  { node_id: "STN-013", name: "八重洲", yomi: "やえす" },
+  { node_id: "STN-014", name: "丸の内", yomi: "まるのうち" },
+]
+const CLOSED_IDS = new Set(CLOSED_NODES.map((n) => n.node_id))
+
+function closedError(node) {
+  return apiError(
+    404,
+    "ic_closed",
+    `${node.name}は高速八重洲線の長期閉鎖（2035年度まで）のため利用できません`,
+  )
+}
 const FARE_UNCONNECTED_IDS = new Set(FARE_UNCONNECTED_NODES.map((n) => n.node_id))
 
 function unconnectedError(node) {
@@ -191,11 +223,19 @@ function apiError(status, code, message, extra = {}) {
 // ひらがな・カタカナ入力を読み仮名と照合するための正規化。
 // カタカナ→ひらがな、末尾の「IC」「いしー」を落とす。
 function normalizeKana(value) {
-  return value
-    .trim()
-    .replace(/(IC|ＩＣ)$/i, "")
-    .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
-    .replace(/いしー$/, "")
+  return foldYomi(
+    value
+      .trim()
+      .replace(/(IC|ＩＣ)$/i, "")
+      .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
+      .replace(/いしー$/, ""),
+  )
+}
+
+// ぢ/づ・じ/ずの表記差を吸収する（例: 小千谷おぢや・安曇野あづみのを
+// おじや・あずみのでも引けるように。保存する読み自体は公式表記のまま）
+function foldYomi(value) {
+  return value.replace(/ぢ/g, "じ").replace(/づ/g, "ず")
 }
 
 const KANA_RE = /[ぁ-んァ-ヶ]/
@@ -224,6 +264,8 @@ async function resolvePoint(input, url, env) {
   if (NODE_ID_RE.test(value)) {
     const unconnected = FARE_UNCONNECTED_NODES.find((n) => n.node_id === value)
     if (unconnected) return { error: unconnectedError(unconnected) }
+    const closed = CLOSED_NODES.find((n) => n.node_id === value)
+    if (closed) return { error: closedError(closed) }
     const node = nodes.find((n) => n.node_id === value)
     if (node) return { input: value, node, distanceKm: 0 }
     return { input: value, node: { node_id: value, name: value, route_name: "" }, distanceKm: 0 }
@@ -231,17 +273,37 @@ async function resolvePoint(input, url, env) {
   const key = value.replace(/(IC|ＩＣ|JCT|ＪＣＴ)$/i, "")
   // 料金未接続ノードを名前・読みで直接指定された場合も、候補に出さない
   // 方針と整合する応答を返す（素の404や曖昧エラーにしない）。
-  const unconnectedByName = FARE_UNCONNECTED_NODES.find(
-    (n) => n.name.replace(/(IC|JCT)$/i, "") === key,
-  )
+  // 同名の既存ICがある場合（大谷・東浜）はそちらを優先し、未接続側は
+  // node_id 直接指定でのみ ic_not_available を返す
+  const unconnectedByName = nodes.some((n) => n.name === key)
+    ? null
+    : FARE_UNCONNECTED_NODES.find(
+        (n) => n.name.replace(/(IC|JCT)$/i, "") === key,
+      )
   if (unconnectedByName) return { error: unconnectedError(unconnectedByName) }
+  const closedByName = CLOSED_NODES.find((n) => n.name === key)
+  if (closedByName) return { error: closedError(closedByName) }
   const exact = nodes.filter((n) => n.name === key)
   let pool = exact.length > 0 ? exact : nodes.filter((n) => n.name.startsWith(key))
   if (pool.length === 0 && KANA_RE.test(key)) {
     // ひらがな・カタカナ入力は読み仮名で解決する（完全一致→前方一致）
     const kana = normalizeKana(key)
-    const yomiExact = nodes.filter((n) => n.yomi === kana)
-    pool = yomiExact.length > 0 ? yomiExact : nodes.filter((n) => n.yomi.startsWith(kana))
+    const closedByYomi = CLOSED_NODES.find((n) => n.yomi === kana)
+    if (closedByYomi) return { error: closedError(closedByYomi) }
+    const yomiExact = nodes.filter((n) => foldYomi(n.yomi) === kana)
+    // 読み完全一致が未接続ノードだけの場合（例: かすみ=香住、既存ICは
+    // 霞が関のかすみがせき前方一致のみ）は前方一致に吸われず未接続を返す
+    if (yomiExact.length === 0) {
+      const unconnectedExactYomi = FARE_UNCONNECTED_NODES.find(
+        (n) => foldYomi(n.yomi) === kana,
+      )
+      if (unconnectedExactYomi) {
+        return { error: unconnectedError(unconnectedExactYomi) }
+      }
+    }
+    pool = yomiExact.length > 0
+      ? yomiExact
+      : nodes.filter((n) => foldYomi(n.yomi).startsWith(kana))
     if (pool.length === 0) {
       // 既存ICに当たらない読みが未接続ノードの読みに当たる場合
       // （例: はままついなさ は既存の浜松いなさに当たるので対象外）
@@ -249,6 +311,10 @@ async function resolvePoint(input, url, env) {
         (n) => n.yomi === kana || (kana.length >= 3 && n.yomi.startsWith(kana)),
       )
       if (unconnectedByYomi) return { error: unconnectedError(unconnectedByYomi) }
+      const closedByYomiPrefix = CLOSED_NODES.find(
+        (n) => kana.length >= 2 && n.yomi.startsWith(kana),
+      )
+      if (closedByYomiPrefix) return { error: closedError(closedByYomiPrefix) }
     }
   }
   if (pool.length === 0) {
@@ -257,6 +323,10 @@ async function resolvePoint(input, url, env) {
       (n) => key.length >= 2 && n.name.startsWith(key),
     )
     if (unconnectedByPrefix) return { error: unconnectedError(unconnectedByPrefix) }
+    const closedByPrefix = CLOSED_NODES.find(
+      (n) => key.length >= 2 && n.name.startsWith(key),
+    )
+    if (closedByPrefix) return { error: closedError(closedByPrefix) }
     return { error: apiError(404, "ic_not_found", `ICが見つかりません: ${value}`) }
   }
   // 同名でも同じ場所（名古屋IC等）なら1つに絞れる。離れた同名ICがある場合は候補を返す。
@@ -425,11 +495,13 @@ async function searchNodes(searchParams, env, url) {
     : await fetch(target.toString(), { headers: { accept: "application/json" } })
   const headers = new Headers(upstream.headers)
   headers.delete("set-cookie")
-  // ゲートウェイ側データに料金未接続ノードが入っても候補に出さない
+  // ゲートウェイ側データに料金未接続・閉鎖中ノードが入っても候補に出さない
   if (upstream.status === 200) {
     const data = await upstream.clone().json().catch(() => null)
     if (data && Array.isArray(data.nodes)) {
-      data.nodes = data.nodes.filter((n) => !FARE_UNCONNECTED_IDS.has(n.node_id))
+      data.nodes = data.nodes.filter(
+        (n) => !FARE_UNCONNECTED_IDS.has(n.node_id) && !CLOSED_IDS.has(n.node_id),
+      )
       headers.delete("content-length")
       return new Response(JSON.stringify(data), { status: upstream.status, headers })
     }
@@ -443,10 +515,11 @@ async function searchNodesByYomi(q, env, url) {
   const nodes = await loadIcNodes(url, env)
   const hits = []
   for (const [i, n] of nodes.entries()) {
-    if (FARE_UNCONNECTED_IDS.has(n.node_id)) continue
-    const rank = n.yomi === kana || n.name === q ? 0
-      : n.yomi.startsWith(kana) ? 1
-      : n.yomi.includes(kana) || n.name.includes(q) ? 2
+    if (FARE_UNCONNECTED_IDS.has(n.node_id) || CLOSED_IDS.has(n.node_id)) continue
+    const yomi = foldYomi(n.yomi)
+    const rank = yomi === kana || n.name === q ? 0
+      : yomi.startsWith(kana) ? 1
+      : yomi.includes(kana) || n.name.includes(q) ? 2
       : -1
     if (rank >= 0) hits.push({ rank, i, node: n })
   }
@@ -551,13 +624,16 @@ export default {
       return withCors(await searchNodes(url.searchParams, env, url))
     }
     if (url.pathname.startsWith("/api/")) {
-      // node_id 形式の素通しでも料金未接続ノードは同じ応答にする
+      // node_id 形式の素通しでも料金未接続・閉鎖中ノードは同じ応答にする
       if (url.pathname === "/api/fare") {
         for (const key of ["from", "to"]) {
+          const value = (url.searchParams.get(key) ?? "").trim()
           const unconnected = FARE_UNCONNECTED_NODES.find(
-            (n) => n.node_id === (url.searchParams.get(key) ?? "").trim(),
+            (n) => n.node_id === value,
           )
           if (unconnected) return unconnectedError(unconnected)
+          const closed = CLOSED_NODES.find((n) => n.node_id === value)
+          if (closed) return closedError(closed)
         }
       }
       const target = new URL(API_ORIGIN)

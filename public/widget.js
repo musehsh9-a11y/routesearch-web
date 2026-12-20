@@ -133,9 +133,10 @@
 
   // カタカナ→ひらがな（読み仮名との照合用）
   function toHiragana(s) {
+    // ぢ/づ・じ/ずの表記差も吸収する（例: おぢや・あづみの）
     return s.replace(/[ァ-ヶ]/g, function (c) {
       return String.fromCharCode(c.charCodeAt(0) - 0x60);
-    });
+    }).replace(/ぢ/g, "じ").replace(/づ/g, "ず");
   }
 
   // ローカルIC検索。完全一致→前方一致→部分一致、同じ順位では短い名前を先に。
@@ -147,9 +148,10 @@
     var hits = [];
     for (var i = 0; i < icNodes.length; i++) {
       var n = icNodes[i];
-      var rank = n.name === key || (n.yomi && n.yomi === kana) ? 0
-        : n.name.indexOf(key) === 0 || (n.yomi && n.yomi.indexOf(kana) === 0) ? 1
-        : n.name.indexOf(key) >= 0 || (n.yomi && n.yomi.indexOf(kana) >= 0) ? 2
+      var yomi = n.yomi ? toHiragana(n.yomi) : "";
+      var rank = n.name === key || yomi === kana ? 0
+        : n.name.indexOf(key) === 0 || yomi.indexOf(kana) === 0 ? 1
+        : n.name.indexOf(key) >= 0 || yomi.indexOf(kana) >= 0 ? 2
         : -1;
       if (rank >= 0) hits.push({ rank: rank, node: n });
     }
