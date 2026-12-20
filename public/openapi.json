@@ -577,7 +577,7 @@
           },
           "breakdown": {
             "type": "array",
-            "description": "details=fullのときのみ。道路ごとの距離と料金配分",
+            "description": "details=fullのときのみ。道路ごとの距離と料金配分。fare_shareは通常料金（現金）の配分で合計はtoll.normalに一致（ETC料金の内訳ではない）",
             "items": {
               "type": "object",
               "properties": {
@@ -594,8 +594,12 @@
                   "example": "SHUTOKO"
                 },
                 "km": {
-                  "type": "number",
-                  "example": 43
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "example": 43,
+                  "description": "その道路の走行距離km。距離データがない区間ではnull"
                 },
                 "fare_share": {
                   "type": "integer",

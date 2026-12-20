@@ -91,7 +91,7 @@ curl "https://kosoku-ryokin.com/api/v1/fare?from=35.6812,139.7671&to=34.7025,135
 - `toll.discount`: 適用された割引名（`深夜割引` / `休日割引`）。なければnull
 - `route`: 経路の道路名の並び（` → ` 区切り）
 - `data_version`: 料金データの版
-- `details=full` のときだけ追加: `breakdown`（道路ごとの route_id / route_name / company_id / km / fare_share）、`passed`（通過ICの node_id / name / lat / lon、座標がない場合はnull）、`geometry`（通過ICの [緯度, 経度] 配列。道路形状そのものではない）
+- `details=full` のときだけ追加: `breakdown`（道路ごとの route_id / route_name / company_id / km / fare_share。kmは距離データがない区間ではnull。fare_shareは通常料金（現金）を道路ごとに配分した額で、合計は toll.normal に一致する。ETC料金の内訳ではない）、`passed`（通過ICの node_id / name / lat / lon、座標がない場合はnull）、`geometry`（通過ICの [緯度, 経度] 配列。道路形状そのものではない）
 
 JavaScript例:
 

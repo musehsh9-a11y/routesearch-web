@@ -57,7 +57,7 @@ type FareResponse = {
     route_id: string
     route_name: string
     company_id: string
-    km: number
+    km: number | null
     fare_share: number
   }[]
   passed: { node_id: string; name: string }[]
@@ -453,7 +453,7 @@ function combine(a: FareResponse, b: FareResponse): FareResponse {
   for (const row of b.breakdown) {
     const found = breakdown.find((r) => r.route_id === row.route_id)
     if (found) {
-      found.km += row.km
+      found.km = found.km == null || row.km == null ? null : found.km + row.km
       found.fare_share += row.fare_share
     } else breakdown.push({ ...row })
   }
@@ -864,7 +864,7 @@ export function FareResult({
                     <tr key={r.route_id} className="border-b border-slate-100 last:border-b-0">
                       <td className="px-4 py-2.5 font-medium text-slate-700">{r.route_name}</td>
                       <td className="px-4 py-2.5 text-right tabular-nums text-slate-600">
-                        {r.km.toFixed(1)} km
+                        {r.km == null ? "—" : `${r.km.toFixed(1)} km`}
                       </td>
                     </tr>
                   ))}

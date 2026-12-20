@@ -70,6 +70,69 @@ async function loadIcNodes(url, env) {
   return icNodesCache
 }
 
+// ---------- ゲートウェイ応答の補正（2026-12-20 バグ報告対応） ----------
+// 事前計算シャードには (a) breakdown.route_name が内部IDのままの行、
+// (b) 距離未登録の区間が km=0 になり distance_km が過少になるレコードが
+// 含まれる。シャード再生成まではここで補正する:
+// - route_name は node-meta.json の路線名表で置換
+// - km=0 かつ fare_share>0 の行は距離不明として km=null（0kmと偽らない）
+// - distance_km は passed セグメント距離表で全区間引けた場合のみ補正値、
+//   引けない区間があれば null（過少な値を返さない）
+// - passed 座標は node-meta.json（全2649ノード中2400件に座標）で補完
+let nodeMetaCache = null
+async function loadNodeMeta(url, env) {
+  if (nodeMetaCache) return nodeMetaCache
+  const res = await env.ASSETS.fetch(new URL("/node-meta.json", url.origin).toString())
+  nodeMetaCache = await res.json()
+  return nodeMetaCache
+}
+
+let segmentDistCache = null
+async function loadSegmentDist(url, env) {
+  if (segmentDistCache) return segmentDistCache
+  try {
+    const res = await env.ASSETS.fetch(new URL("/segment-distances.json", url.origin).toString())
+    segmentDistCache = res.ok ? await res.json() : null
+  } catch {
+    segmentDistCache = null
+  }
+  return segmentDistCache
+}
+
+// passed ノード列のセグメント距離合計。全区間引けなければ null。
+function segmentDistanceKm(passed, seg) {
+  if (!seg || !passed || passed.length < 2) return null
+  if (!seg._index) {
+    seg._index = new Map(seg.nodes.map((id, i) => [id, i]))
+    seg._adj = seg.adj.map((row) => new Map(row))
+  }
+  let total10 = 0
+  for (let i = 0; i < passed.length - 1; i++) {
+    const a = seg._index.get(passed[i].node_id)
+    const b = seg._index.get(passed[i + 1].node_id)
+    if (a === undefined || b === undefined) return null
+    const d = seg._adj[a].get(b)
+    if (d === undefined) return null
+    total10 += d
+  }
+  return Math.round(total10) / 10
+}
+
+function fixBreakdown(rows, meta) {
+  return (rows ?? []).map((row) => ({
+    ...row,
+    route_name:
+      row.route_name === row.route_id && meta.routeNames[row.route_id]
+        ? meta.routeNames[row.route_id]
+        : row.route_name,
+    km: row.km === 0 && row.fare_share > 0 ? null : row.km,
+  }))
+}
+
+function hasUnknownKm(rows) {
+  return (rows ?? []).some((r) => r.km === null)
+}
+
 function haversineKm(lat1, lon1, lat2, lon2) {
   const rad = Math.PI / 180
   const dLat = (lat2 - lat1) * rad
@@ -204,6 +267,16 @@ async function friendlyFare(url, env) {
     legs.push(data)
   }
 
+  const meta = await loadNodeMeta(url, env)
+  for (const leg of legs) leg.breakdown = fixBreakdown(leg.breakdown, meta)
+  const segDist = await loadSegmentDist(url, env)
+  // 距離不明区間を含む leg はセグメント表で補正、引けなければ null
+  for (const leg of legs) {
+    if (hasUnknownKm(leg.breakdown) || leg.distance_km == null) {
+      leg.distance_km = segmentDistanceKm(leg.passed, segDist)
+    }
+  }
+
   const sum = (fn) => {
     const values = legs.map(fn)
     return values.some((v) => v == null) ? null : values.reduce((a, b) => a + b, 0)
@@ -243,14 +316,12 @@ async function friendlyFare(url, env) {
   }
   if (q.get("details") === "full") {
     body.breakdown = legs.flatMap((l) => l.breakdown ?? [])
-    const nodes = await loadIcNodes(url, env)
-    const byId = new Map(nodes.map((n) => [n.node_id, n]))
     body.passed = legs.flatMap((l) => l.passed ?? []).map((entry) => {
-      const node = byId.get(entry.node_id)
+      const coord = meta.coords[entry.node_id]
       return {
         ...entry,
-        lat: node?.lat ?? null,
-        lon: node?.lon ?? null,
+        lat: coord ? coord[0] : null,
+        lon: coord ? coord[1] : null,
       }
     })
     // 通過ICの座標列（地図表示用の概形。道路形状そのものではない）
@@ -351,10 +422,27 @@ export default {
           })
       const headers = new Headers(upstream.headers)
       headers.delete("set-cookie")
-      const response = new Response(upstream.body, {
+      let response = new Response(upstream.body, {
         status: upstream.status,
         headers,
       })
+      // node_id 形式の料金応答にも同じ補正を適用する（計算機UI用）
+      if (url.pathname === "/api/fare" && upstream.status === 200) {
+        const data = await response.clone().json().catch(() => null)
+        if (data && Array.isArray(data.breakdown)) {
+          const meta = await loadNodeMeta(url, env)
+          data.breakdown = fixBreakdown(data.breakdown, meta)
+          if (hasUnknownKm(data.breakdown) || data.distance_km == null) {
+            const segDist = await loadSegmentDist(url, env)
+            data.distance_km = segmentDistanceKm(data.passed, segDist)
+          }
+          headers.delete("content-length")
+          response = new Response(JSON.stringify(data), {
+            status: upstream.status,
+            headers,
+          })
+        }
+      }
       // ウィジェットの予測検索（IC名候補）が他サイトから叩く
       return url.pathname === "/api/nodes" ? withCors(response) : response
     }
