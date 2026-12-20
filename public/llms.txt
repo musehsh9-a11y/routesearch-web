@@ -157,6 +157,17 @@ curl "https://kosoku-ryokin.com/api/v1/nodes?q=%E5%90%8D%E5%8F%A4%E5%B1%8B" \
 - `kind`: 種別（`ic`、`jct` など）
 - `lat` / `lon`: 緯度・経度。取得できない場合はnull
 
+## MCPサーバー
+
+Claude（claude.aiカスタムコネクタ）・Claude Code・CursorなどのMCPクライアントから直接使えるリモートMCPサーバー（Streamable HTTP、ステートレス）。
+
+- エンドポイント: `https://kosoku-ryokin.com/mcp`（POST、JSON-RPC 2.0）
+- ツール: `get_highway_toll`（高速料金計算。from / to は緯度経度推奨、IC名・node_idも可。via / vehicle / departure / details任意）、`search_interchange`（IC検索。q必須）
+- 認証: APIキーなしでもお試し利用可（IP単位5回/分、月間カウントなし）。`Authorization: Bearer kr_live_...` ヘッダーでキーを渡すと契約プランの上限（Free 5,000回/月）が適用され、REST APIと合算でカウントされる
+- Claude Code: `claude mcp add --transport http kosoku-ryokin https://kosoku-ryokin.com/mcp --header "Authorization: Bearer kr_live_..."`
+- Cursor（mcp.json）: `{"mcpServers": {"kosoku-ryokin": {"url": "https://kosoku-ryokin.com/mcp", "headers": {"Authorization": "Bearer kr_live_..."}}}}`
+- claude.ai: 設定 → コネクタ → カスタムコネクタを追加、で上記URLを入力
+
 ## エラー
 
 エラー時は次の形式で返す:

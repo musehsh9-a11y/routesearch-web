@@ -182,6 +182,45 @@ export default function ApiDocsPage() {
         </section>
 
         <section className="flex flex-col gap-4">
+          <H2>MCPサーバー POST /mcp</H2>
+          <p>
+            Claude（claude.aiカスタムコネクタ）・Claude Code・CursorなどのMCPクライアントから、
+            URL指定で接続できるリモートMCPサーバー（Streamable HTTP、ステートレス）です。
+            エンドポイントは<code className="rounded bg-slate-200 px-1.5 py-0.5 text-[13px]">https://kosoku-ryokin.com/mcp</code>です。
+          </p>
+          <Table
+            head={["ツール", "説明"]}
+            rows={[
+              ["get_highway_toll", "高速料金計算。from / to（緯度経度推奨、IC名・node_idも可）、via、vehicle、departure、detailsを受け取り、料金・距離・経路をJSONで返します"],
+              ["search_interchange", "IC検索。q（IC名の一部）から候補のnode_id・名称・路線・座標を返します"],
+            ]}
+          />
+          <p className="font-bold text-slate-900">Claude Code</p>
+          <Code>{`claude mcp add --transport http kosoku-ryokin https://kosoku-ryokin.com/mcp \\
+  --header "Authorization: Bearer kr_live_..."`}</Code>
+          <p className="font-bold text-slate-900">Cursor（mcp.json）</p>
+          <Code>{`{
+  "mcpServers": {
+    "kosoku-ryokin": {
+      "url": "https://kosoku-ryokin.com/mcp",
+      "headers": { "Authorization": "Bearer kr_live_..." }
+    }
+  }
+}`}</Code>
+          <p>
+            <span className="font-bold text-slate-900">claude.ai：</span>
+            設定 → コネクタ → カスタムコネクタを追加、で
+            <code className="rounded bg-slate-200 px-1.5 py-0.5 text-[13px]">https://kosoku-ryokin.com/mcp</code>
+            を入力してください。
+          </p>
+          <ul className="list-disc pl-5">
+            <li>APIキーなしでも接続でき、お試しとして5回/分まで使えます（月間カウントなし）。</li>
+            <li>APIキーを<code className="rounded bg-slate-200 px-1.5 py-0.5 text-[13px]">Authorization: Bearer kr_live_…</code>ヘッダーで渡すと、契約プランの分間レート制限・月間上限が適用され、利用量はREST APIと合算でカウントされます（正常応答と区間なしのみ）。</li>
+            <li>対応プロトコルはMCP 2025-06-18 / 2025-03-26 / 2024-11-05。セッションは持たず、単一POSTで完結します。</li>
+          </ul>
+        </section>
+
+        <section className="flex flex-col gap-4">
           <H2>エラー</H2>
           <Table
             head={["ステータス", "意味", "対処"]}

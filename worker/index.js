@@ -2,6 +2,7 @@
 // APIはCORSヘッダを返さないため、ブラウザからは同一オリジンの /api/* を叩く。
 // 同一アカウントのworkers.dev同士のfetchは1042になるためService Binding経由で呼ぶ。
 import { authenticateApiKey, handleBillingRoutes, recordUsage } from "./billing.js"
+import { handleMcp } from "./mcp.js"
 
 const API_ORIGIN = "https://routesearch-gateway.musehsh9.workers.dev"
 
@@ -260,6 +261,19 @@ async function friendlyFare(url, env) {
   return Response.json(body)
 }
 
+// IC検索（ゲートウェイ /v1/nodes へのプロキシ）。有料APIとMCPで共用する。
+async function searchNodes(searchParams, env) {
+  const target = new URL(API_ORIGIN)
+  target.pathname = "/v1/nodes"
+  target.search = searchParams.toString()
+  const upstream = env.GATEWAY
+    ? await env.GATEWAY.fetch(target.toString(), { headers: { accept: "application/json" } })
+    : await fetch(target.toString(), { headers: { accept: "application/json" } })
+  const headers = new Headers(upstream.headers)
+  headers.delete("set-cookie")
+  return new Response(upstream.body, { status: upstream.status, headers })
+}
+
 function isFriendlyFare(url) {
   if (url.pathname !== "/api/fare") return false
   const q = url.searchParams
@@ -294,6 +308,11 @@ export default {
     if (url.pathname === "/api/geocode") {
       return withCors(await geocode(url))
     }
+    // MCPサーバー（Claude / Cursor等から接続）。キーありは有料APIと同じカウント、
+    // キーなしはIP単位のお試し制限（worker/mcp.js）。
+    if (url.pathname === "/mcp") {
+      return handleMcp(request, env, url, { friendlyFare, searchNodes })
+    }
     // 販売基盤（認証・Checkout・Webhook・Portal）。既存の公開APIとは分離。
     const billing = await handleBillingRoutes(request, env, url)
     if (billing) return billing
@@ -307,15 +326,7 @@ export default {
         fareUrl.pathname = "/api/fare"
         response = await friendlyFare(fareUrl, env)
       } else {
-        const target = new URL(API_ORIGIN)
-        target.pathname = "/v1/nodes"
-        target.search = url.search
-        const upstream = env.GATEWAY
-          ? await env.GATEWAY.fetch(target.toString(), { headers: { accept: "application/json" } })
-          : await fetch(target.toString(), { headers: { accept: "application/json" } })
-        const headers = new Headers(upstream.headers)
-        headers.delete("set-cookie")
-        response = new Response(upstream.body, { status: upstream.status, headers })
+        response = await searchNodes(url.searchParams, env)
       }
       if (response.status === 200 || response.status === 404) {
         await recordUsage(env, auth)

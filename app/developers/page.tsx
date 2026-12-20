@@ -175,6 +175,44 @@ export default function DevelopersPage() {
 
         <section className="flex flex-col gap-4">
           <h2 className="border-l-4 border-primary pl-2.5 text-lg font-extrabold text-[#0f2a52]">
+            MCPサーバー（Claude / Cursorから直接使う）
+          </h2>
+          <p>
+            リモートMCPサーバーを公開しています。ClaudeやCursorに接続すると、
+            「東京駅から大阪駅までの高速料金は？」と聞くだけで料金計算ツールが呼ばれます。
+            エンドポイントは
+            <code className="rounded bg-slate-200 px-1.5 py-0.5 text-[13px]">https://kosoku-ryokin.com/mcp</code>
+            （Streamable HTTP）です。
+          </p>
+          <p className="font-bold text-slate-900">Claude Code</p>
+          <pre className="overflow-x-auto rounded-lg bg-[#0f2a52] p-4 text-xs leading-relaxed text-slate-100">
+            {`claude mcp add --transport http kosoku-ryokin https://kosoku-ryokin.com/mcp \\
+  --header "Authorization: Bearer kr_live_..."`}
+          </pre>
+          <p className="font-bold text-slate-900">Cursor（mcp.json）</p>
+          <pre className="overflow-x-auto rounded-lg bg-[#0f2a52] p-4 text-xs leading-relaxed text-slate-100">
+            {`{
+  "mcpServers": {
+    "kosoku-ryokin": {
+      "url": "https://kosoku-ryokin.com/mcp",
+      "headers": { "Authorization": "Bearer kr_live_..." }
+    }
+  }
+}`}
+          </pre>
+          <p>
+            <span className="font-bold text-slate-900">claude.ai：</span>
+            設定 → コネクタ → カスタムコネクタを追加、で上記URLを入力してください。
+          </p>
+          <ul className="list-disc pl-5 text-xs text-slate-500">
+            <li>APIキーなしでも接続でき、お試しとして5回/分まで使えます。</li>
+            <li>APIキーをAuthorizationヘッダーで渡すと、契約プランの上限（Freeは5,000回/月）で使えます。キーありの利用はREST APIと同じ利用量にカウントされます。</li>
+            <li>ツールは料金計算（get_highway_toll）とIC検索（search_interchange）の2つです。</li>
+          </ul>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="border-l-4 border-primary pl-2.5 text-lg font-extrabold text-[#0f2a52]">
             料金プラン
           </h2>
           <div className="grid gap-3 sm:grid-cols-3">
