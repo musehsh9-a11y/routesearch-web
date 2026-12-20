@@ -60,6 +60,34 @@ async function geocode(url) {
 // 緯度経度（"35.6812,139.7671"）・IC名・format=simple のときだけこちらで解決して平らなJSONを返す。
 let icNodesCache = null
 
+// 料金計算に未接続のノード（2026-12-20 ノード全数調査で登録した8件）。
+// エンジン側の料金接続（エッジ分割・料金ペア登録・事前計算再生成）が
+// 済むまでは検索候補に出さない。候補に出るのに404になる状態を避けるため。
+// public/ic-nodes.json からも外してある（ウィジェット・トップフォームの
+// ローカル候補用）。ノード自体のデータは node-meta.json の座標表と
+// エンジン側 nodes.json に残っている。
+// 復帰手順: 料金接続と本番回答を確認したら、ic-nodes.json に行を戻し
+// （大栄JCTはJCTなので元々 ic-nodes.json には無い）、このリストから消す。
+const FARE_UNCONNECTED_NODES = [
+  { node_id: "TOKUSHIMA-AWAI", name: "阿波市場スマート", yomi: "あわしじょうすまーと" },
+  { node_id: "KITA_KANTO-SHIMOTSUKE", name: "下野スマート", yomi: "しもつけすまーと" },
+  { node_id: "KYUSHU_CHUO-HINOKAGE", name: "日之影深角", yomi: "ひのかげふかすみ" },
+  { node_id: "KENODO-DAIEI-JCT", name: "大栄JCT", yomi: "たいえい" },
+  { node_id: "ONAHAMA-SONO", name: "いわき添野", yomi: "いわきそえの" },
+  { node_id: "SANEN-HAMAMATSU-INASA-KITA", name: "浜松いなさ北", yomi: "はままついなさきた" },
+  { node_id: "HAKODATE_ESASHI-HOKUTO", name: "北斗追分", yomi: "ほくとおいわけ" },
+  { node_id: "ABUKUMA-TAKINE", name: "滝根", yomi: "たきね" },
+]
+const FARE_UNCONNECTED_IDS = new Set(FARE_UNCONNECTED_NODES.map((n) => n.node_id))
+
+function unconnectedError(node) {
+  return apiError(
+    404,
+    "ic_not_available",
+    `${node.name}は現在料金計算に対応していません`,
+  )
+}
+
 async function loadIcNodes(url, env) {
   if (icNodesCache) return icNodesCache
   const res = await env.ASSETS.fetch(new URL("/ic-nodes.json", url.origin).toString())
@@ -194,11 +222,19 @@ async function resolvePoint(input, url, env) {
     return { input: value, node: best, distanceKm: Math.round(bestKm * 10) / 10 }
   }
   if (NODE_ID_RE.test(value)) {
+    const unconnected = FARE_UNCONNECTED_NODES.find((n) => n.node_id === value)
+    if (unconnected) return { error: unconnectedError(unconnected) }
     const node = nodes.find((n) => n.node_id === value)
     if (node) return { input: value, node, distanceKm: 0 }
     return { input: value, node: { node_id: value, name: value, route_name: "" }, distanceKm: 0 }
   }
-  const key = value.replace(/(IC|ＩＣ)$/i, "")
+  const key = value.replace(/(IC|ＩＣ|JCT|ＪＣＴ)$/i, "")
+  // 料金未接続ノードを名前・読みで直接指定された場合も、候補に出さない
+  // 方針と整合する応答を返す（素の404や曖昧エラーにしない）。
+  const unconnectedByName = FARE_UNCONNECTED_NODES.find(
+    (n) => n.name.replace(/(IC|JCT)$/i, "") === key,
+  )
+  if (unconnectedByName) return { error: unconnectedError(unconnectedByName) }
   const exact = nodes.filter((n) => n.name === key)
   let pool = exact.length > 0 ? exact : nodes.filter((n) => n.name.startsWith(key))
   if (pool.length === 0 && KANA_RE.test(key)) {
@@ -206,8 +242,21 @@ async function resolvePoint(input, url, env) {
     const kana = normalizeKana(key)
     const yomiExact = nodes.filter((n) => n.yomi === kana)
     pool = yomiExact.length > 0 ? yomiExact : nodes.filter((n) => n.yomi.startsWith(kana))
+    if (pool.length === 0) {
+      // 既存ICに当たらない読みが未接続ノードの読みに当たる場合
+      // （例: はままついなさ は既存の浜松いなさに当たるので対象外）
+      const unconnectedByYomi = FARE_UNCONNECTED_NODES.find(
+        (n) => n.yomi === kana || (kana.length >= 3 && n.yomi.startsWith(kana)),
+      )
+      if (unconnectedByYomi) return { error: unconnectedError(unconnectedByYomi) }
+    }
   }
   if (pool.length === 0) {
+    // 漢字の前方一致で未接続ノードだけが該当する場合も同じ応答にする
+    const unconnectedByPrefix = FARE_UNCONNECTED_NODES.find(
+      (n) => key.length >= 2 && n.name.startsWith(key),
+    )
+    if (unconnectedByPrefix) return { error: unconnectedError(unconnectedByPrefix) }
     return { error: apiError(404, "ic_not_found", `ICが見つかりません: ${value}`) }
   }
   // 同名でも同じ場所（名古屋IC等）なら1つに絞れる。離れた同名ICがある場合は候補を返す。
@@ -376,6 +425,15 @@ async function searchNodes(searchParams, env, url) {
     : await fetch(target.toString(), { headers: { accept: "application/json" } })
   const headers = new Headers(upstream.headers)
   headers.delete("set-cookie")
+  // ゲートウェイ側データに料金未接続ノードが入っても候補に出さない
+  if (upstream.status === 200) {
+    const data = await upstream.clone().json().catch(() => null)
+    if (data && Array.isArray(data.nodes)) {
+      data.nodes = data.nodes.filter((n) => !FARE_UNCONNECTED_IDS.has(n.node_id))
+      headers.delete("content-length")
+      return new Response(JSON.stringify(data), { status: upstream.status, headers })
+    }
+  }
   return new Response(upstream.body, { status: upstream.status, headers })
 }
 
@@ -385,6 +443,7 @@ async function searchNodesByYomi(q, env, url) {
   const nodes = await loadIcNodes(url, env)
   const hits = []
   for (const [i, n] of nodes.entries()) {
+    if (FARE_UNCONNECTED_IDS.has(n.node_id)) continue
     const rank = n.yomi === kana || n.name === q ? 0
       : n.yomi.startsWith(kana) ? 1
       : n.yomi.includes(kana) || n.name.includes(q) ? 2
@@ -492,6 +551,15 @@ export default {
       return withCors(await searchNodes(url.searchParams, env, url))
     }
     if (url.pathname.startsWith("/api/")) {
+      // node_id 形式の素通しでも料金未接続ノードは同じ応答にする
+      if (url.pathname === "/api/fare") {
+        for (const key of ["from", "to"]) {
+          const unconnected = FARE_UNCONNECTED_NODES.find(
+            (n) => n.node_id === (url.searchParams.get(key) ?? "").trim(),
+          )
+          if (unconnected) return unconnectedError(unconnected)
+        }
+      }
       const target = new URL(API_ORIGIN)
       target.pathname = "/v1/" + url.pathname.slice("/api/".length)
       target.search = url.search
