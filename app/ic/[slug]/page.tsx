@@ -5,7 +5,7 @@ import { ChevronRight } from "lucide-react"
 
 import { SITE_URL } from "@/app/layout"
 import { SectionTitle, SiteFooter, SiteHeader } from "@/components/site-shell"
-import { hubBySlug, hubs, kmText, pairKey, pairSlug, pairs, timeText, yen } from "@/lib/pairs"
+import { hubBySlug, hubs, kmText, pairKey, pairSlug, pairs, pairsFetchedAt, pairsFetchedDate, timeText, yen } from "@/lib/pairs"
 
 export function generateStaticParams() {
   return hubs.map((h) => ({ slug: h.slug }))
@@ -19,10 +19,10 @@ export async function generateMetadata({
   const { slug } = await params
   const hub = hubBySlug.get(slug)
   if (!hub) return {}
-  const title = `${hub.name}IC 高速料金一覧｜主要ICへのETC・通常料金`
+  const title = `${hub.name}IC 高速料金一覧｜行き先別ETC・通常料金`
   const description = `${hub.name}IC（${hub.route_name}）から主要ICまでの高速料金一覧。普通車のETC料金・通常料金・深夜割引・休日割引、距離、所要時間の目安をまとめています。`
   return {
-    title,
+    title: { absolute: title },
     description,
     alternates: { canonical: `/ic/${slug}/` },
     openGraph: { title, description, url: `/ic/${slug}/`, type: "website" },
@@ -52,6 +52,13 @@ export default async function IcPage({
     "@context": "https://schema.org",
     "@graph": [
       {
+        "@type": "WebPage",
+        name: `${hub.name}ICの高速料金一覧`,
+        url: `${SITE_URL}/ic/${slug}/`,
+        inLanguage: "ja",
+        ...(pairsFetchedAt ? { dateModified: pairsFetchedAt.slice(0, 10) } : {}),
+      },
+      {
         "@type": "BreadcrumbList",
     itemListElement: [
       { "@type": "ListItem", position: 1, name: "高速料金計算", item: `${SITE_URL}/` },
@@ -78,7 +85,7 @@ export default async function IcPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <SiteHeader />
+      <SiteHeader showAppBanner={false} />
 
       <main className="mx-auto flex max-w-5xl flex-col gap-8 px-4 pb-12 pt-5">
         <div>
@@ -89,7 +96,7 @@ export default async function IcPage({
             <ChevronRight className="size-3.5" />
             <span aria-current="page">{hub.name}IC</span>
           </nav>
-          <h1 className="mt-3 border-l-4 border-primary pl-2.5 text-xl font-extrabold leading-snug text-[#0f2a52] sm:text-2xl">
+          <h1 className="mt-3 border-l-4 border-primary pl-2.5 text-xl font-bold leading-snug text-[#0f2a52] sm:text-2xl">
             {hub.name}ICの高速料金一覧
           </h1>
           <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
@@ -97,12 +104,18 @@ export default async function IcPage({
             ETC料金・通常料金・距離・所要時間の目安を、近い順に並べています。
             区間名を押すと深夜割引・休日割引やガソリン代まで確認できます。
           </p>
+          <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-slate-500">
+            普通車／平日昼間／税込。{pairsFetchedDate && <>{pairsFetchedDate}時点の料金データ。</>}
+            出典：各道路会社が公表する料金表をもとに算出（
+            <Link href="/about/" className="font-bold text-primary hover:underline">算出方法</Link>
+            ）。
+          </p>
           <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
             {hub.name}ICは{hub.route_name}（{hub.area}）のインターチェンジです。
             主要IC{rows.length}か所への料金を掲載しています。
             {cheapest && (
               <>
-                一番近いのは{cheapest.hub.name}ICでETC {yen(cheapest.data!.fares.etc)}、
+                一番安いのは{cheapest.hub.name}ICでETC {yen(cheapest.data!.fares.etc)}、
               </>
             )}
             {farthest && (
@@ -176,7 +189,7 @@ export default async function IcPage({
                     <td className="px-4 py-2.5 text-right tabular-nums text-slate-600">
                       {timeText(data!.distance_km)}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-extrabold tabular-nums text-slate-900">
+                    <td className="px-4 py-2.5 text-right font-bold tabular-nums text-slate-900">
                       {yen(data!.fares.etc)}
                     </td>
                     <td className="px-4 py-2.5 text-right tabular-nums text-slate-600">

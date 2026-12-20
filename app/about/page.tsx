@@ -14,9 +14,9 @@ export const metadata: Metadata = {
 export default function AboutPage() {
   return (
     <div className="min-h-svh bg-[#f7f8fa]">
-      <SiteHeader />
+      <SiteHeader showAppBanner={false} />
       <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 pb-12 pt-5 text-sm leading-relaxed text-slate-700">
-        <h1 className="border-l-4 border-primary pl-2.5 text-xl font-extrabold text-[#0f2a52]">
+        <h1 className="border-l-4 border-primary pl-2.5 text-xl font-bold text-[#0f2a52]">
           運営者情報・出典・免責事項
         </h1>
         <section className="flex flex-col gap-2">
@@ -24,6 +24,17 @@ export default function AboutPage() {
           <p>
             本サイト「高速料金計算」は個人が運営しています。iPhoneアプリ「高速料金計算」と同じ料金計算を、
             Webブラウザから使えるようにしたものです。
+          </p>
+          <p>
+            お問い合わせ・料金の誤りのご指摘は
+            <a href="mailto:support@kosoku-ryokin.com" className="font-bold text-primary hover:underline">
+              support@kosoku-ryokin.com
+            </a>
+            までお願いします。有料APIの販売条件は
+            <Link href="/legal/tokushoho/" className="font-bold text-primary hover:underline">
+              特定商取引法に基づく表記
+            </Link>
+            をご覧ください。
           </p>
         </section>
         <section className="flex flex-col gap-2">

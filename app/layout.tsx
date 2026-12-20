@@ -10,7 +10,7 @@ import { ClickTracking } from "@/components/click-tracking"
 const notoSansJp = Noto_Sans_JP({
   subsets: ["latin"],
   variable: "--font-sans",
-  weight: ["400", "500", "700", "800"],
+  weight: ["400", "700"],
 })
 
 export const SITE_URL = "https://kosoku-ryokin.com"
@@ -86,6 +86,30 @@ export default function RootLayout({
   return (
     <html lang="ja" className={cn("antialiased", "font-sans", notoSansJp.variable)}>
       <body>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@graph": [
+                {
+                  "@type": "WebSite",
+                  name: "高速料金計算",
+                  url: SITE_URL,
+                  inLanguage: "ja",
+                  publisher: { "@id": `${SITE_URL}/#organization` },
+                },
+                {
+                  "@type": "Organization",
+                  "@id": `${SITE_URL}/#organization`,
+                  name: "高速料金計算",
+                  url: SITE_URL,
+                  email: "support@kosoku-ryokin.com",
+                },
+              ],
+            }),
+          }}
+        />
         {children}
         <GoogleAnalytics />
         <WebVitals />

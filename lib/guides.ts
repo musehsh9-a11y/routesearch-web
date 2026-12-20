@@ -1,3 +1,6 @@
+export const GUIDES_PUBLISHED = "2026-12-19"
+export const GUIDES_UPDATED = "2026-12-21"
+
 export type Guide = {
   slug: string
   title: string

@@ -7,6 +7,8 @@ import { SITE_URL } from "@/app/layout"
 import { Button } from "@/components/ui/button"
 import { SectionTitle, SiteFooter, SiteHeader } from "@/components/site-shell"
 import {
+  cityName,
+  cityPairSlugFor,
   gasolineYen,
   hubBySlug,
   hubs,
@@ -14,16 +16,19 @@ import {
   pairKey,
   pairSlug,
   pairs,
+  pairsFetchedAt,
   pairsFetchedDate,
   pairsVehicles,
   parsePairSlug,
+  routeHref,
   timeText,
   yen,
+  type Hub,
 } from "@/lib/pairs"
 
 export function generateStaticParams() {
   return Object.entries(pairs)
-    .filter(([, v]) => v)
+    .filter(([, v]) => v && v.fares.etc != null)
     .map(([key]) => {
       const [from, to] = key.split("__")
       return { pair: pairSlug(from, to) }
@@ -40,10 +45,19 @@ export async function generateMetadata({
   if (!parsed) return {}
   const { from, to } = parsed
   const data = pairs[pairKey(from.slug, to.slug)]
-  const title = `${from.name}ICから${to.name}IC 高速料金は${yen(data?.fares.etc)}｜距離${kmText(data?.distance_km)}・${timeText(data?.distance_km)}【普通車・ETC】`
-  const gas = gasolineYen(data?.distance_km)
-  const total = data?.fares.etc != null ? data.fares.etc + (gas ?? 0) : null
-  const description = `${from.name}IC（${from.route_name}）から${to.name}IC（${to.route_name}）までの高速料金は、普通車でETC${yen(data?.fares.etc)}（往復${yen(data?.fares.etc != null ? data.fares.etc * 2 : null)}）、通常${yen(data?.fares.normal)}、深夜割引で${yen(data?.fares.midnight)}。距離${kmText(data?.distance_km)}・${timeText(data?.distance_km)}。ガソリン代込み合計は約${yen(total)}、4人割り勘で1人約${yen(total != null ? Math.round(total / 4) : null)}です。`
+  const cityPair = cityPairSlugFor(from, to)
+  const title = cityPair
+    ? `${from.name}ICから${to.name}ICの高速料金は${yen(data?.fares.etc)}（ETC・普通車）`
+    : `${cityName(from)}から${cityName(to)}の高速料金は${yen(data?.fares.etc)}（ETC・普通車）｜${from.name}IC→${to.name}IC`
+  const km =
+    data?.distance_km != null ? `距離${Math.round(data.distance_km)}km、` : ""
+  const discountText = [
+    data?.fares.midnight != null ? `深夜割引${yen(data.fares.midnight)}` : null,
+    data?.fares.holiday != null ? `休日割引${yen(data.fares.holiday)}` : null,
+  ]
+    .filter(Boolean)
+    .join("、")
+  const description = `${cityPair ? `${from.name}ICから${to.name}IC` : `${cityName(from)}から${cityName(to)}（${from.name}IC→${to.name}IC）`}の高速料金は、普通車ETCで${yen(data?.fares.etc)}、通常料金${yen(data?.fares.normal)}${discountText ? `、${discountText}` : ""}。${km}${pairsFetchedDate ?? ""}時点の料金です。`
   return {
     title: { absolute: title },
     description,
@@ -70,32 +84,71 @@ export default async function PairPage({
   const roundTripEtc = data.fares.etc != null ? data.fares.etc * 2 : null
   const roundTripTotal = totalEtc != null ? totalEtc * 2 : null
   const split = (n: number) => (totalEtc != null ? Math.round(totalEtc / n) : null)
+  const cityPair = cityPairSlugFor(from, to)
+  const cF = cityName(from)
+  const cT = cityName(to)
+  const light = pairsVehicles[pairKey(from.slug, to.slug)]?.light
+  const perKm =
+    data.fares.etc != null && data.distance_km
+      ? data.fares.etc / data.distance_km
+      : null
+  const perKmRank = (() => {
+    if (perKm == null) return null
+    const all = hubs
+      .map((h) => pairs[pairKey(from.slug, h.slug)])
+      .filter((p) => p && p.fares.etc != null && p.distance_km)
+      .map((p) => p!.fares.etc! / p!.distance_km!)
+      .sort((a, b) => a - b)
+    return { rank: all.indexOf(perKm) + 1, total: all.length }
+  })()
 
   const faqs = [
     {
-      q: `${from.name}ICから${to.name}ICまでの高速料金はいくらですか？`,
-      a: `普通車の場合、ETC料金は${yen(data.fares.etc)}、通常料金（現金・カード）は${yen(data.fares.normal)}です。深夜割引・休日割引が適用されると${yen(data.fares.midnight)}になります。`,
+      q: cityPair
+        ? `${from.name}ICから${to.name}ICまでの高速料金はいくらですか？`
+        : `${cF}から${cT}までの高速料金はいくらですか？`,
+      a: `${from.name}ICから${to.name}ICまで、普通車の場合、ETC料金は${yen(data.fares.etc)}、通常料金（現金・カード）は${yen(data.fares.normal)}です。`,
     },
     {
       q: `${from.name}ICから${to.name}ICまでの距離と所要時間は？`,
-      a: `高速道路の走行距離は${kmText(data.distance_km)}で、所要時間は${timeText(data.distance_km)}が目安です（休憩時間は含みません）。`,
+      a: data.distance_km != null
+        ? `高速道路の走行距離は${kmText(data.distance_km)}で、所要時間は${timeText(data.distance_km)}が目安です（休憩時間は含みません）。`
+        : `所要時間は交通状況によって変わります。`,
     },
     {
-      q: `ガソリン代を含めた合計はいくらですか？`,
-      a: `燃費15km/L、ガソリン170円/Lの場合、ガソリン代は約${yen(gas)}です。ETC料金と合わせた合計は約${yen(totalEtc)}になります。`,
+      q: `深夜割引・休日割引を使うといくらになりますか？`,
+      a:
+        data.fares.midnight != null || data.fares.holiday != null
+          ? `${data.fares.midnight != null ? `深夜割引（毎日0時〜4時）で${yen(data.fares.midnight)}` : ""}${data.fares.holiday != null ? `${data.fares.midnight != null ? "、" : ""}休日割引（土日祝）で${yen(data.fares.holiday)}` : ""}になります。深夜割引と休日割引は併用できず、条件に合う割引が適用されます。`
+          : `この区間では深夜割引・休日割引の適用料金が確認できていません。ETC料金は${yen(data.fares.etc)}です。`,
     },
-    {
-      q: `${from.name}ICから${to.name}ICまで往復するといくらですか？`,
-      a: `ETC料金の往復は${yen(roundTripEtc)}です。ガソリン代まで含めた往復の合計は約${yen(roundTripTotal)}が目安です。`,
-    },
-    {
-      q: `割り勘すると1人あたりいくらですか？`,
-      a: `ETC料金＋ガソリン代の片道合計約${yen(totalEtc)}を割り勘すると、2人で1人約${yen(split(2))}、3人で1人約${yen(split(3))}、4人で1人約${yen(split(4))}です。`,
-    },
+    ...(light?.etc != null
+      ? [
+          {
+            q: `軽自動車だと高速料金はいくらですか？`,
+            a: `軽自動車等の場合、ETC料金は${yen(light.etc)}、通常料金は${yen(light.normal)}です。${light.midnight != null ? `深夜割引で${yen(light.midnight)}` : ""}${light.holiday != null ? `${light.midnight != null ? "、" : ""}休日割引で${yen(light.holiday)}` : ""}${light.midnight != null || light.holiday != null ? "になります。" : ""}`,
+          },
+        ]
+      : []),
+    ...(perKm != null && perKmRank
+      ? [
+          {
+            q: `この区間の料金は距離あたりで見ると高いですか？`,
+            a: `ETC料金は1kmあたり約${Math.round(perKm)}円です。高速料金は長距離ほど1kmあたりが下がる仕組みのため、${from.name}ICから行ける主要IC${perKmRank.total}区間の中では${perKmRank.rank}番目に安い水準です（短い区間ほど1kmあたりは高くなります）。`,
+          },
+        ]
+      : []),
   ]
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
+      {
+        "@type": "WebPage",
+        name: cityPair ? `${from.name}ICから${to.name}ICの高速料金` : `${cF}から${cT}の高速料金（${from.name}IC→${to.name}IC）`,
+        url: `${SITE_URL}/route/${pair}/`,
+        inLanguage: "ja",
+        ...(pairsFetchedAt ? { dateModified: pairsFetchedAt.slice(0, 10) } : {}),
+      },
       {
         "@type": "BreadcrumbList",
         itemListElement: [
@@ -120,8 +173,37 @@ export default async function PairPage({
     ],
   }
 
-  const others = hubs
+  const byDistanceFrom = (origin: Hub) => (a: Hub, b: Hub) => {
+    const areaDiff = Number(b.area === origin.area) - Number(a.area === origin.area)
+    if (areaDiff !== 0) return areaDiff
+    const da = pairs[pairKey(origin.slug, a.slug)]?.distance_km ?? Infinity
+    const db = pairs[pairKey(origin.slug, b.slug)]?.distance_km ?? Infinity
+    return da - db
+  }
+  const near = hubs
     .filter((h) => h.slug !== from.slug && h.slug !== to.slug && pairs[pairKey(from.slug, h.slug)])
+    .sort(byDistanceFrom(from))
+    .slice(0, 12)
+  const majorSlugs = ["tokyo", "nagoya", "higashiosaka-minami", "fukuoka", "sendai-miyagi", "sapporo-minami"]
+  const major = majorSlugs
+    .map((slug) => hubBySlug.get(slug))
+    .filter(
+      (h): h is Hub =>
+        !!h &&
+        h.slug !== from.slug &&
+        h.slug !== to.slug &&
+        !near.some((n) => n.slug === h.slug) &&
+        !!pairs[pairKey(from.slug, h.slug)],
+    )
+    .slice(0, 6)
+  const others = [...near, ...major]
+  const inbound = hubs
+    .filter((h) => h.slug !== from.slug && h.slug !== to.slug && pairs[pairKey(h.slug, to.slug)])
+    .sort((a, b) => {
+      const da = pairs[pairKey(a.slug, to.slug)]?.distance_km ?? Infinity
+      const db = pairs[pairKey(b.slug, to.slug)]?.distance_km ?? Infinity
+      return da - db
+    })
     .slice(0, 12)
 
   return (
@@ -130,7 +212,7 @@ export default async function PairPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <SiteHeader />
+      <SiteHeader showAppBanner={false} />
 
       <main className="mx-auto flex max-w-5xl flex-col gap-8 px-4 pb-12 pt-5">
         <div>
@@ -141,55 +223,71 @@ export default async function PairPage({
             <ChevronRight className="size-3.5" />
             <span aria-current="page">{from.name}ICから{to.name}IC</span>
           </nav>
-          <h1 className="mt-3 border-l-4 border-primary pl-2.5 text-xl font-extrabold leading-snug text-[#0f2a52] sm:text-2xl">
-            {from.name}ICから{to.name}ICの高速料金
+          <h1 className="mt-3 border-l-4 border-primary pl-2.5 text-xl font-bold leading-snug text-[#0f2a52] sm:text-2xl">
+            {cityPair
+              ? `${from.name}ICから${to.name}ICの高速料金`
+              : `${cF}から${cT}の高速料金（${from.name}IC→${to.name}IC）`}
           </h1>
-          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
-            {from.name}IC（{from.route_name}）から{to.name}IC（{to.route_name}）まで、
-            普通車の高速料金は<strong className="text-slate-900">ETC {yen(data.fares.etc)}</strong>、
-            通常料金は<strong className="text-slate-900">{yen(data.fares.normal)}</strong>です。
-            距離は{kmText(data.distance_km)}、所要時間は{timeText(data.distance_km)}が目安です。
-          </p>
-          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
-            深夜割引（0時〜4時）・休日割引（土日祝）が適用されると
-            <strong className="text-slate-900">{yen(data.fares.midnight)}</strong>になり、
-            通常料金との差は
-            <strong className="text-slate-900">
-              {data.fares.normal != null && data.fares.midnight != null
-                ? yen(data.fares.normal - data.fares.midnight)
-                : "—"}
-            </strong>
-            です。ガソリン代（燃費15km/L・170円/L）は約{yen(gas)}で、
-            ETC料金と合わせた合計は約{yen(totalEtc)}です。
-            {data.breakdown && data.breakdown.length > 0 && (
-              <>主な経路は{data.breakdown.map((b) => b.route_name).join("・")}です。</>
+          <p className="mt-3 max-w-3xl text-[15px] leading-relaxed text-slate-700">
+            {cityPair
+              ? `${from.name}ICから${to.name}IC`
+              : `${cF}${["higashiosaka-minami", "yokohama-machida", "gifu-hashima"].includes(from.slug) ? `（代表IC：${from.name}IC）` : ""}から${cT}${["higashiosaka-minami", "yokohama-machida", "gifu-hashima"].includes(to.slug) ? `（代表IC：${to.name}IC）` : ""}`}
+            までの高速料金は、普通車・ETCで
+            <strong className="text-slate-900">{yen(data.fares.etc)}</strong>
+            （通常料金{yen(data.fares.normal)}）です。
+            {data.distance_km != null && (
+              <>距離は{kmText(data.distance_km)}、所要時間は{timeText(data.distance_km)}が目安です。</>
             )}
+          </p>
+          <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-slate-500">
+            普通車／平日昼間／税込。{from.name}IC（{from.route_name}）→{to.name}IC（{to.route_name}）
+            {cF !== from.name || cT !== to.name ? "（都市名は代表ICで表示）" : ""}。
+            {pairsFetchedDate && <>{pairsFetchedDate}時点の料金データ。</>}
+            出典：各道路会社が公表する料金表をもとに算出（
+            <Link href="/about/" className="font-bold text-primary hover:underline">算出方法</Link>
+            ・
+            <a href="https://www.driveplaza.com/" target="_blank" rel="noopener noreferrer" className="font-bold text-primary hover:underline">ドラぷら</a>
+            等の公式料金検索でも確認できます）。
+          </p>
+          {cityPair && (
+            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
+              {cF}〜{cT}間のICの組み合わせや代替ICの料金は
+              <Link href={`/city/${cityPair}/`} className="font-bold text-primary hover:underline">
+                {cF}から{cT}の高速料金まとめ
+              </Link>
+              をご覧ください。
+            </p>
+          )}
+          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
+            {data.fares.midnight != null && (
+              <>深夜割引（毎日0時〜4時）で<strong className="text-slate-900">{yen(data.fares.midnight)}</strong></>
+            )}
+            {data.fares.holiday != null && (
+              <>{data.fares.midnight != null ? "、" : ""}休日割引（土日祝）で<strong className="text-slate-900">{yen(data.fares.holiday)}</strong></>
+            )}
+            {data.fares.midnight != null || data.fares.holiday != null ? "になります。" : ""}
             割引の条件は
             <Link href="/guide/midnight-discount/" className="font-bold text-primary hover:underline">深夜割引の解説</Link>
             ・
             <Link href="/guide/holiday-discount/" className="font-bold text-primary hover:underline">休日割引の解説</Link>
-            をご覧ください。
-          </p>
-          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
-            往復する場合は、ETC料金だけで<strong className="text-slate-900">{yen(roundTripEtc)}</strong>、
-            ガソリン代まで含めた往復合計は約<strong className="text-slate-900">{yen(roundTripTotal)}</strong>が目安です。
-            片道の合計約{yen(totalEtc)}を割り勘すると、2人で1人約{yen(split(2))}、
-            3人で1人約{yen(split(3))}、4人で1人約{yen(split(4))}になります。
-            休日割引が使えない日（GW・お盆・年末年始・3連休など）は
-            <Link href="/guide/holiday-discount-excluded-days/" className="font-bold text-primary hover:underline">休日割引の適用除外日カレンダー</Link>
+            、休日割引が使えない日は
+            <Link href="/guide/holiday-discount-excluded-days/" className="font-bold text-primary hover:underline">適用除外日カレンダー</Link>
             で確認できます。
+            割引は対象区間分のみに適用されるため、区間全体では30%引きにならない場合があります。
+            {data.breakdown && data.breakdown.length > 0 && (
+              <>主な経路は{data.breakdown.map((b) => b.route_name).join("・")}です。</>
+            )}
           </p>
         </div>
 
         {/* 料金サマリー（表形式） */}
         <section aria-label="料金サマリー" className="overflow-hidden rounded-md border border-slate-200 bg-white">
           <h2 className="bg-[#0f2a52] px-4 py-2.5 text-sm font-bold text-white">
-            {from.name}IC → {to.name}IC（普通車）
+            {cityPair ? `${from.name}ICから${to.name}ICの高速料金（普通車）` : `${cF}から${cT}までの高速料金（普通車・${from.name}IC→${to.name}IC）`}
           </h2>
-          <div className="grid grid-cols-3 divide-x divide-slate-200">
+          <div className="grid grid-cols-2 divide-x divide-slate-200">
             {[
               { label: "ETC", amount: data.fares.etc, active: true },
-              { label: "ETC2.0", amount: data.fares.etc, active: false },
               { label: "通常（現金・カード）", amount: data.fares.normal, active: false },
             ].map((t) => (
               <div
@@ -197,7 +295,7 @@ export default async function PairPage({
                 className={`px-3 py-3.5 text-center ${t.active ? "bg-blue-50 shadow-[inset_0_-3px_0_0_var(--primary)]" : ""}`}
               >
                 <div className="text-xs font-bold text-slate-600">{t.label}</div>
-                <div className="mt-1 text-lg font-extrabold tabular-nums text-[#0f2a52] sm:text-xl">
+                <div className="mt-1 text-lg font-bold tabular-nums text-[#0f2a52] sm:text-xl">
                   {yen(t.amount)}
                 </div>
               </div>
@@ -212,7 +310,7 @@ export default async function PairPage({
             ].map(([label, value]) => (
               <div key={label} className="px-3 py-3">
                 <dt className="text-[11px] font-bold text-slate-500">{label}</dt>
-                <dd className="mt-0.5 font-extrabold tabular-nums text-slate-900">{value}</dd>
+                <dd className="mt-0.5 font-bold tabular-nums text-slate-900">{value}</dd>
               </div>
             ))}
           </dl>
@@ -226,23 +324,21 @@ export default async function PairPage({
                 {[
                   ["高速料金（ETC）", yen(data.fares.etc), true],
                   ["通常料金（現金・カード）", yen(data.fares.normal), false],
-                  ["深夜割引（0〜4時・30%OFF）", yen(data.fares.midnight), false],
-                  ["休日割引（土日祝・30%OFF）", yen(data.fares.holiday), false],
-                  [`ガソリン代（${kmText(data.distance_km)} ÷ 15km/L × 170円/L）`, yen(gas), false],
-                  ["合計（ETC＋ガソリン代）", yen(totalEtc), true],
+                  ...(data.fares.midnight != null ? [["深夜割引（毎日0〜4時）", yen(data.fares.midnight), false]] : []),
+                  ...(data.fares.holiday != null ? [["休日割引（土日祝）", yen(data.fares.holiday), false]] : []),
+                  [`ガソリン代・試算（${kmText(data.distance_km)} ÷ 15km/L × 170円/L）`, yen(gas), false],
+                  ["合計（ETC＋ガソリン代、試算）", yen(totalEtc), true],
                   ["往復（ETC料金のみ）", yen(roundTripEtc), false],
                   ["往復合計（ガソリン代込み）", yen(roundTripTotal), true],
-                  ["割り勘 2人（1人あたり・片道合計）", yen(split(2)), false],
-                  ["割り勘 3人（1人あたり・片道合計）", yen(split(3)), false],
-                  ["割り勘 4人（1人あたり・片道合計）", yen(split(4)), false],
+                  ["割り勘 4人（1人あたり・片道合計、試算）", yen(split(4)), false],
                 ].map(([label, value, strong]) => (
                   <tr key={label as string} className="border-b border-slate-100 last:border-b-0">
-                    <th scope="row" className="bg-slate-50 px-4 py-2.5 text-left font-medium text-slate-700">
+                    <th scope="row" className="bg-slate-50 px-4 py-2.5 text-left font-normal text-slate-700">
                       {label}
                     </th>
                     <td
                       className={`px-4 py-2.5 text-right tabular-nums ${
-                        strong ? "font-extrabold text-slate-900" : "text-slate-700"
+                        strong ? "font-bold text-slate-900" : "text-slate-700"
                       }`}
                     >
                       {value}
@@ -258,10 +354,12 @@ export default async function PairPage({
             </div>
           </section>
 
-          {data.breakdown && data.breakdown.length > 0 && (
+          {((data.breakdown && data.breakdown.length > 0) ||
+            (data.passed && data.passed.length > 2)) && (
             <section aria-label="経路の内訳" className="flex flex-col gap-3">
               <SectionTitle>経路の内訳</SectionTitle>
               <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
+                {data.breakdown && data.breakdown.length > 0 && (
                 <table className="w-full border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs text-slate-500">
@@ -272,7 +370,7 @@ export default async function PairPage({
                   <tbody>
                     {data.breakdown.map((b, i) => (
                       <tr key={i} className="border-b border-slate-100 last:border-b-0">
-                        <td className="px-4 py-2.5 font-medium text-slate-700">{b.route_name}</td>
+                        <td className="px-4 py-2.5 font-normal text-slate-700">{b.route_name}</td>
                         <td className="px-4 py-2.5 text-right tabular-nums text-slate-600">
                           {b.km.toFixed(1)} km
                         </td>
@@ -280,26 +378,35 @@ export default async function PairPage({
                     ))}
                   </tbody>
                 </table>
+                )}
                 {data.passed && data.passed.length > 2 && (
                   <p className="border-t border-slate-100 px-4 py-3 text-sm leading-relaxed text-slate-600">
                     {data.passed.join(" → ")}
                   </p>
                 )}
               </div>
-              {reverse && (
-                <p className="text-sm text-slate-600">
-                  逆方向：
-                  <Link
-                    href={`/route/${pairSlug(to.slug, from.slug)}/`}
-                    className="font-bold text-primary hover:underline"
-                  >
-                    {to.name}ICから{from.name}IC（ETC {yen(reverse.fares.etc)}）
-                  </Link>
-                </p>
-              )}
             </section>
           )}
         </div>
+        {reverse && (
+          <p className="text-sm text-slate-600">
+            逆方向：
+            <Link
+              href={routeHref(to, from)}
+              prefetch={false}
+              className="font-bold text-primary hover:underline"
+            >
+              {cityPair
+                ? `${to.name}ICから${from.name}ICの高速料金（ETC ${yen(reverse.fares.etc)}）`
+                : `${cT}から${cF}の高速料金（${to.name}IC→${from.name}IC、ETC ${yen(reverse.fares.etc)}）`}
+            </Link>
+            {reverse.fares.etc != null &&
+              data.fares.etc != null &&
+              reverse.fares.etc !== data.fares.etc &&
+              data.passed?.join(">") !== [...(reverse.passed ?? [])].reverse().join(">") &&
+              "。往路と復路で経路が異なる場合があり、料金が違います。"}
+          </p>
+        )}
 
         <section aria-label="車種別料金表" className="flex flex-col gap-3">
           <SectionTitle>車種別料金表（{from.name}IC → {to.name}IC）</SectionTitle>
@@ -360,7 +467,7 @@ export default async function PairPage({
         </section>
 
         <section aria-label="他の区間" className="flex flex-col gap-3">
-          <SectionTitle>{from.name}ICから他のICへの料金</SectionTitle>
+          <SectionTitle>{cF}から他の都市への高速料金</SectionTitle>
           <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
             <table className="w-full border-collapse text-sm">
               <thead>
@@ -377,11 +484,13 @@ export default async function PairPage({
                     <tr key={h.slug} className="border-b border-slate-100 last:border-b-0 hover:bg-blue-50/60">
                       <td className="px-4 py-2.5">
                         <Link
-                          href={`/route/${pairSlug(from.slug, h.slug)}/`}
+                          href={routeHref(from, h)}
+                          prefetch={false}
                           className="font-bold text-primary hover:underline"
                         >
-                          {from.name}IC → {h.name}IC
+                          {cF}から{cityName(h)}の高速料金
                         </Link>
+                        <span className="ml-2 text-xs text-slate-500">{from.name}IC→{h.name}IC</span>
                       </td>
                       <td className="px-4 py-2.5 text-slate-600">{h.route_name}</td>
                       <td className="px-4 py-2.5 text-right font-bold tabular-nums text-slate-900">
@@ -402,6 +511,36 @@ export default async function PairPage({
               IC一覧
             </Link>
           </p>
+        </section>
+
+        <section aria-label="到着地への他の区間" className="flex flex-col gap-3">
+          <SectionTitle>{cT}へ向かう他の区間の高速料金</SectionTitle>
+          <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
+            <table className="w-full border-collapse text-sm">
+              <tbody>
+                {inbound.map((h) => {
+                  const p = pairs[pairKey(h.slug, to.slug)]
+                  return (
+                    <tr key={h.slug} className="border-b border-slate-100 last:border-b-0 hover:bg-blue-50/60">
+                      <td className="px-4 py-2.5">
+                        <Link
+                          href={routeHref(h, to)}
+                          prefetch={false}
+                          className="font-bold text-primary hover:underline"
+                        >
+                          {cityName(h)}から{cT}の高速料金
+                        </Link>
+                        <span className="ml-2 text-xs text-slate-500">{h.name}IC→{to.name}IC</span>
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-bold tabular-nums text-slate-900">
+                        {yen(p?.fares.etc)}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <p className="text-xs leading-relaxed text-slate-500">

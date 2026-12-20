@@ -929,6 +929,14 @@ export default {
       url.port = ""
       return Response.redirect(url.toString(), 301)
     }
+    // ページURLの末尾スラッシュ無しは恒久リダイレクト（308）
+    if (
+      !url.pathname.endsWith("/") &&
+      /^\/(route|ic|city|guide|legal|about|privacy|developers|widget|result)(\/[^.]*)?$/.test(url.pathname)
+    ) {
+      url.pathname += "/"
+      return Response.redirect(url.toString(), 308)
+    }
     if (url.pathname === "/api/geocode") {
       return withCors(await geocode(url))
     }

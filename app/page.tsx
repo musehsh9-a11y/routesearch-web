@@ -3,7 +3,7 @@ import { Car, ChevronDown, Fuel, Route, Users } from "lucide-react"
 import Calculator from "@/components/calculator"
 import { ListRow, SectionTitle, SiteFooter, SiteHeader } from "@/components/site-shell"
 import Link from "next/link"
-import { hubs, pairKey, pairSlug, pairs, yen } from "@/lib/pairs"
+import { cityName, hubs, pairKey, pairs, routeHref, yen } from "@/lib/pairs"
 import { guides } from "@/lib/guides"
 import { cities, cityBySlug, cityPairs } from "@/lib/cities"
 import { SITE_URL } from "./layout"
@@ -127,7 +127,7 @@ export default function Page() {
                 className="rounded-md border border-slate-200 bg-white px-4 py-4"
               >
                 <f.icon className="size-6 text-primary" />
-                <h3 className="mt-2 text-[15px] font-extrabold text-slate-800">{f.title}</h3>
+                <h3 className="mt-2 text-[15px] font-bold text-slate-800">{f.title}</h3>
                 <p className="mt-1 text-sm leading-relaxed text-slate-600">{f.body}</p>
               </article>
             ))}
@@ -157,7 +157,7 @@ export default function Page() {
                 <span className="flex size-7 items-center justify-center rounded-full bg-[#0f2a52] text-[13px] font-bold text-white">
                   {i + 1}
                 </span>
-                <strong className="mt-2 block text-[15px] font-extrabold text-slate-800">
+                <strong className="mt-2 block text-[15px] font-bold text-slate-800">
                   {title}
                 </strong>
                 <span className="mt-1 block text-sm leading-relaxed text-slate-600">{body}</span>
@@ -250,10 +250,22 @@ export default function Page() {
                 {[
                   ["tokyo", "nagoya"],
                   ["tokyo", "kyoto-minami"],
+                  ["tokyo", "higashiosaka-minami"],
                   ["tokyo", "sendai-miyagi"],
                   ["nagoya", "kyoto-minami"],
                   ["tokyo", "shizuoka"],
                   ["nagoya", "higashiosaka-minami"],
+                  ["tokyo", "fukuoka"],
+                  ["tokyo", "hiroshima"],
+                  ["tokyo", "kanazawa-nishi"],
+                  ["tokyo", "niigata-chuo"],
+                  ["tokyo", "nagano"],
+                  ["higashiosaka-minami", "hiroshima"],
+                  ["higashiosaka-minami", "fukuoka"],
+                  ["fukuoka", "kumamoto"],
+                  ["fukuoka", "kagoshima"],
+                  ["sapporo-minami", "asahikawa-takasu"],
+                  ["matsuyama", "takamatsu-chuo"],
                 ]
                   .filter(([f, t]) => pairs[pairKey(f, t)])
                   .map(([f, t]) => {
@@ -263,9 +275,10 @@ export default function Page() {
                     return (
                       <tr key={`${f}-${t}`} className="border-b border-slate-100 last:border-b-0 hover:bg-blue-50/60">
                         <td className="px-4 py-2.5">
-                          <Link href={`/route/${pairSlug(f, t)}/`} className="font-bold text-primary hover:underline">
-                            {from.name}IC → {to.name}IC
+                          <Link href={routeHref(from, to)} prefetch={false} className="font-bold text-primary hover:underline">
+                            {cityName(from)}から{cityName(to)}の高速料金
                           </Link>
+                          <span className="ml-2 text-xs text-slate-500">{from.name}IC→{to.name}IC</span>
                         </td>
                         <td className="px-4 py-2.5 text-right font-bold tabular-nums text-slate-900">
                           ETC {yen(data?.fares.etc)}
@@ -285,7 +298,7 @@ export default function Page() {
           <div className="divide-y divide-slate-100 overflow-hidden rounded-md border border-slate-200 bg-white">
             {guides.map((g) => (
               <Link key={g.slug} href={`/guide/${g.slug}/`} className="block px-4 py-3.5 transition-colors hover:bg-blue-50/60">
-                <span className="block text-[15px] font-extrabold text-slate-800">{g.title}</span>
+                <span className="block text-[15px] font-bold text-slate-800">{g.title}</span>
                 <span className="mt-0.5 block text-sm text-slate-600">{g.description}</span>
               </Link>
             ))}

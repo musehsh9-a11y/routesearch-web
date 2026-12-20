@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 export default function CityIndexPage() {
   return (
     <div className="min-h-svh bg-[#f7f8fa]">
-      <SiteHeader />
+      <SiteHeader showAppBanner={false} />
       <main className="mx-auto flex max-w-5xl flex-col gap-8 px-4 pb-12 pt-5">
         <div>
           <nav aria-label="パンくず" className="flex flex-wrap items-center gap-1 text-xs text-slate-500">
@@ -24,7 +24,7 @@ export default function CityIndexPage() {
             <ChevronRight className="size-3.5" />
             <span aria-current="page">都市別料金</span>
           </nav>
-          <h1 className="mt-3 border-l-4 border-primary pl-2.5 text-xl font-extrabold leading-snug text-[#0f2a52] sm:text-2xl">
+          <h1 className="mt-3 border-l-4 border-primary pl-2.5 text-xl font-bold leading-snug text-[#0f2a52] sm:text-2xl">
             都市別の高速料金
           </h1>
           <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
@@ -42,7 +42,7 @@ export default function CityIndexPage() {
                 href={`/city/${c.slug}/`}
                 className="rounded-md border border-slate-200 bg-white px-4 py-4 transition-colors hover:bg-blue-50/60"
               >
-                <span className="block text-base font-extrabold text-[#0f2a52]">{c.name}発 高速料金一覧</span>
+                <span className="block text-base font-bold text-[#0f2a52]">{c.name}発 高速料金一覧</span>
                 <span className="mt-1 block text-sm text-slate-600">
                   代表IC：{hubBySlug.get(c.hub)?.name}IC（{hubBySlug.get(c.hub)?.route_name}）
                 </span>
@@ -60,7 +60,7 @@ export default function CityIndexPage() {
                 href={`/city/${c.slug}/`}
                 className="rounded-md border border-slate-200 bg-white px-4 py-4 transition-colors hover:bg-blue-50/60"
               >
-                <span className="block text-base font-extrabold text-[#0f2a52]">
+                <span className="block text-base font-bold text-[#0f2a52]">
                   {cityBySlug.get(c.from)?.name}〜{cityBySlug.get(c.to)?.name} 高速料金
                 </span>
                 <span className="mt-1 block text-sm text-slate-600">往復・ガソリン代込み・割り勘の目安</span>

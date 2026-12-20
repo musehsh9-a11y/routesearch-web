@@ -1,4 +1,5 @@
 import hubsData from "@/data/hubs.json"
+import { cities, cityPairs } from "@/lib/cities"
 import pairsData from "@/data/pairs.json"
 import pairsVehiclesData from "@/data/pairs-vehicles.json"
 
@@ -35,6 +36,29 @@ export const pairsFetchedDate = pairsFetchedAt
   : null
 export const hubBySlug = new Map(hubs.map((h) => [h.slug, h]))
 
+/** 検索クエリで使われる都市名（IC名と異なるものだけ） */
+const CITY_NAMES: Record<string, string> = {
+  "sapporo-minami": "札幌",
+  "aomori-chuo": "青森",
+  "morioka-minami": "盛岡",
+  "sendai-miyagi": "仙台",
+  "yokohama-machida": "横浜",
+  "chiba-higashi": "千葉",
+  "niigata-chuo": "新潟",
+  "kofu-showa": "甲府",
+  "gifu-hashima": "岐阜",
+  "kanazawa-nishi": "金沢",
+  "kyoto-minami": "京都",
+  "higashiosaka-minami": "大阪",
+  "kobe-nishi": "神戸",
+  "takamatsu-chuo": "高松",
+  "kokura-higashi": "北九州",
+  "asahikawa-takasu": "旭川",
+  "akita-chuo": "秋田",
+  "yamagata-zao": "山形",
+}
+export const cityName = (hub: Hub) => CITY_NAMES[hub.slug] ?? hub.name
+
 export const pairKey = (from: string, to: string) => `${from}__${to}`
 export const pairSlug = (from: string, to: string) => `${from}-to-${to}`
 
@@ -53,7 +77,7 @@ export const kmText = (v: number | null | undefined) =>
   v == null ? "—" : `${v.toFixed(1)} km`
 export function timeText(distanceKm: number | null | undefined) {
   if (distanceKm == null) return "—"
-  const minutes = Math.round((distanceKm / 84) * 60)
+  const minutes = Math.round((distanceKm / 84) * 12) * 5
   const h = Math.floor(minutes / 60)
   const m = minutes % 60
   return h ? `約${h}時間${m ? `${m}分` : ""}` : `約${m}分`
@@ -78,3 +102,25 @@ export type VehicleFares = {
 export const pairsVehicles = (
   pairsVehiclesData as { pairs: Record<string, VehicleFares> }
 ).pairs
+
+/** ページとして公開してよい区間か（生成・sitemap・リンク生成で共通） */
+export const isPublishable = (pair: PairFare) => !!pair && pair.fares.etc != null
+
+/** 都市間ページ（/city/）がある組み合わせは、そちらが都市名クエリの正 */
+export function cityPairSlugFor(from: Hub, to: Hub): string | null {
+  const slugOf = (h: Hub) => cities.find((c) => c.hub === h.slug)?.slug
+  const f = slugOf(from)
+  const t = slugOf(to)
+  if (!f || !t) return null
+  return (
+    cityPairs.find(
+      (p) => (p.from === f && p.to === t) || (p.from === t && p.to === f),
+    )?.slug ?? null
+  )
+}
+
+/** 区間リンクの遷移先。都市間ページがある組はそちらへ */
+export function routeHref(from: Hub, to: Hub): string {
+  const cp = cityPairSlugFor(from, to)
+  return cp ? `/city/${cp}/` : `/route/${pairSlug(from.slug, to.slug)}/`
+}

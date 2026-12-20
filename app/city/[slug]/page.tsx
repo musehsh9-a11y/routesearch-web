@@ -14,6 +14,8 @@ import {
   pairKey,
   pairSlug,
   pairs,
+  pairsFetchedAt,
+  pairsFetchedDate,
   timeText,
   yen,
 } from "@/lib/pairs"
@@ -40,7 +42,7 @@ export async function generateMetadata({
     const to = cityBySlug.get(pair.to)!
     const main = totalOf(from.hub, to.hub)
     const title = `${from.name}〜${to.name} 高速料金｜車で行くといくら？往復・ガソリン代込みで計算`
-    const description = `${from.name}から${to.name}まで車で高速道路を使うといくらかかるか。代表IC（${hubBySlug.get(from.hub)?.name}IC→${hubBySlug.get(to.hub)?.name}IC）でETC${yen(main?.data.fares.etc)}、ガソリン代込み合計約${yen(main?.total)}、往復約${yen(main ? main.total * 2 : null)}。深夜割引・休日割引、割り勘の目安もまとめました。`
+    const description = `${from.name}から${to.name}までの高速料金は、代表IC（${hubBySlug.get(from.hub)?.name}IC→${hubBySlug.get(to.hub)?.name}IC）で普通車ETC${yen(main?.data.fares.etc)}、通常料金${yen(main?.data.fares.normal)}。ガソリン代込み合計は試算で約${yen(main?.total)}、往復約${yen(main ? main.total * 2 : null)}。深夜割引・休日割引の料金もまとめました。`
     return {
       title: { absolute: title },
       description,
@@ -89,17 +91,28 @@ export default async function CityPage({
     )
     const jsonLd = {
       "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebPage",
+          name: `${from.name}から${to.name}の高速料金`,
+          url: `${SITE_URL}/city/${slug}/`,
+          inLanguage: "ja",
+          ...(pairsFetchedAt ? { dateModified: pairsFetchedAt.slice(0, 10) } : {}),
+        },
+        {
       "@type": "BreadcrumbList",
       itemListElement: [
         { "@type": "ListItem", position: 1, name: "高速料金計算", item: `${SITE_URL}/` },
         { "@type": "ListItem", position: 2, name: "都市別料金", item: `${SITE_URL}/city/` },
         { "@type": "ListItem", position: 3, name: `${from.name}〜${to.name}`, item: `${SITE_URL}/city/${slug}/` },
       ],
+        },
+      ],
     }
     return (
       <div className="min-h-svh bg-[#f7f8fa]">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-        <SiteHeader />
+        <SiteHeader showAppBanner={false} />
         <main className="mx-auto flex max-w-5xl flex-col gap-8 px-4 pb-12 pt-5">
           <div>
             <nav aria-label="パンくず" className="flex flex-wrap items-center gap-1 text-xs text-slate-500">
@@ -109,7 +122,7 @@ export default async function CityPage({
               <ChevronRight className="size-3.5" />
               <span aria-current="page">{from.name}〜{to.name}</span>
             </nav>
-            <h1 className="mt-3 border-l-4 border-primary pl-2.5 text-xl font-extrabold leading-snug text-[#0f2a52] sm:text-2xl">
+            <h1 className="mt-3 border-l-4 border-primary pl-2.5 text-xl font-bold leading-snug text-[#0f2a52] sm:text-2xl">
               {from.name}から{to.name}まで車で行くといくら？
             </h1>
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
@@ -127,8 +140,15 @@ export default async function CityPage({
               往復では約<strong className="text-slate-900">{yen(total * 2)}</strong>になります。
               片道合計を割り勘すると、2人で1人約{yen(Math.round(total / 2))}、
               3人で1人約{yen(Math.round(total / 3))}、4人で1人約{yen(Math.round(total / 4))}です。
-              深夜割引（0時〜4時）ならETC料金は{yen(data.fares.midnight)}、
-              休日割引（土日祝、除外日を除く）なら{yen(data.fares.holiday)}まで下がります。
+              {data.fares.midnight != null && <>深夜割引（0時〜4時）ならETC料金は{yen(data.fares.midnight)}</>}
+              {data.fares.holiday != null && <>{data.fares.midnight != null ? "、" : ""}休日割引（土日祝、除外日を除く）なら{yen(data.fares.holiday)}まで下がります</>}
+              {data.fares.midnight != null || data.fares.holiday != null ? "。" : ""}
+            </p>
+            <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-slate-500">
+              普通車／平日昼間／税込。{pairsFetchedDate && <>{pairsFetchedDate}時点の料金データ。</>}
+              出典：各道路会社が公表する料金表をもとに算出（
+              <Link href="/about/" className="font-bold text-primary hover:underline">算出方法</Link>
+              ）。
             </p>
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
               {from.note}
@@ -160,7 +180,7 @@ export default async function CityPage({
                       </td>
                       <td className="px-4 py-2.5 text-right tabular-nums text-slate-600">{kmText(r!.data.distance_km)}</td>
                       <td className="px-4 py-2.5 text-right tabular-nums text-slate-700">{yen(r!.data.fares.etc)}</td>
-                      <td className="px-4 py-2.5 text-right font-extrabold tabular-nums text-slate-900">{yen(r!.total)}</td>
+                      <td className="px-4 py-2.5 text-right font-bold tabular-nums text-slate-900">{yen(r!.total)}</td>
                       <td className="px-4 py-2.5 text-right tabular-nums text-slate-700">{yen(r!.total * 2)}</td>
                     </tr>
                   ))}
@@ -205,7 +225,7 @@ export default async function CityPage({
   return (
     <div className="min-h-svh bg-[#f7f8fa]">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <SiteHeader />
+      <SiteHeader showAppBanner={false} />
       <main className="mx-auto flex max-w-5xl flex-col gap-8 px-4 pb-12 pt-5">
         <div>
           <nav aria-label="パンくず" className="flex flex-wrap items-center gap-1 text-xs text-slate-500">
@@ -215,7 +235,7 @@ export default async function CityPage({
             <ChevronRight className="size-3.5" />
             <span aria-current="page">{city!.name}発</span>
           </nav>
-          <h1 className="mt-3 border-l-4 border-primary pl-2.5 text-xl font-extrabold leading-snug text-[#0f2a52] sm:text-2xl">
+          <h1 className="mt-3 border-l-4 border-primary pl-2.5 text-xl font-bold leading-snug text-[#0f2a52] sm:text-2xl">
             {city!.name}発の高速料金一覧
           </h1>
           <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
@@ -224,6 +244,12 @@ export default async function CityPage({
             <Link href={`/ic/${city!.hub}/`} className="font-bold text-primary hover:underline">{hub.name}IC</Link>
             （{hub.route_name}）で、普通車のETC料金にガソリン代（燃費15km/L・170円/L）を
             足した合計、往復合計、4人割り勘の目安を近い順に並べています。
+          </p>
+          <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-slate-500">
+            普通車／平日昼間／税込。{pairsFetchedDate && <>{pairsFetchedDate}時点の料金データ。</>}
+            出典：各道路会社が公表する料金表をもとに算出（
+            <Link href="/about/" className="font-bold text-primary hover:underline">算出方法</Link>
+            ）。
           </p>
           <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">{city!.note}</p>
         </div>
@@ -253,7 +279,7 @@ export default async function CityPage({
                     </td>
                     <td className="px-4 py-2.5 text-right tabular-nums text-slate-600">{kmText(r!.data.distance_km)}</td>
                     <td className="px-4 py-2.5 text-right tabular-nums text-slate-700">{yen(r!.data.fares.etc)}</td>
-                    <td className="px-4 py-2.5 text-right font-extrabold tabular-nums text-slate-900">{yen(r!.total)}</td>
+                    <td className="px-4 py-2.5 text-right font-bold tabular-nums text-slate-900">{yen(r!.total)}</td>
                     <td className="px-4 py-2.5 text-right tabular-nums text-slate-700">{yen(r!.total * 2)}</td>
                     <td className="px-4 py-2.5 text-right tabular-nums text-slate-700">{yen(Math.round(r!.total / 4))}</td>
                   </tr>

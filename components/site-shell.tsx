@@ -17,7 +17,7 @@ export function SiteHeader({ showAppBanner = true }: { showAppBanner?: boolean }
             className="size-10 shrink-0 rounded-md"
           />
           <span className="min-w-0">
-            <span className="block truncate text-lg font-extrabold leading-tight tracking-tight text-[#0f2a52]">
+            <span className="block truncate text-lg font-bold leading-tight tracking-tight text-[#0f2a52]">
               高速料金計算
             </span>
             <span className="hidden truncate text-[11px] leading-tight text-slate-500 sm:block">
@@ -70,7 +70,7 @@ export function AppBanner() {
           />
         </div>
         <div className="min-w-0 flex-1 self-center pb-6">
-          <h2 className="text-[clamp(1rem,5.4vw,1.375rem)] font-extrabold leading-snug tracking-tight sm:text-3xl">
+          <h2 className="text-[clamp(1rem,5.4vw,1.375rem)] font-bold leading-snug tracking-tight sm:text-3xl">
             高速料金、
             <br />
             アプリでかんたんに。
@@ -102,7 +102,7 @@ export function SiteFooter() {
     <footer className="bg-[#0f2a52] text-slate-300">
       <div className="mx-auto grid max-w-5xl gap-8 px-4 py-10 sm:grid-cols-[1fr_auto]">
         <div className="max-w-xl">
-          <p className="text-base font-extrabold text-white">高速料金計算</p>
+          <p className="text-base font-bold text-white">高速料金計算</p>
           <p className="mt-2 text-xs leading-relaxed">
             表示される料金・距離・所要時間は目安です。実際の料金は走行経路や割引の適用条件によって
             変わる場合があります。正確な情報は各道路事業者の公式サイトをご確認ください。
@@ -178,7 +178,7 @@ export function SectionTitle({
 }) {
   return (
     <h2
-      className={`border-l-4 border-primary pl-2.5 text-lg font-extrabold leading-snug text-[#0f2a52] ${className}`}
+      className={`border-l-4 border-primary pl-2.5 text-lg font-bold leading-snug text-[#0f2a52] ${className}`}
     >
       {children}
     </h2>
@@ -202,7 +202,7 @@ export function ListRow({
       className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-blue-50/60"
     >
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-medium text-slate-800">
+        <span className="block truncate text-[15px] font-normal text-slate-800">
           {title}
         </span>
         {sub && (

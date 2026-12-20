@@ -21,10 +21,10 @@ export default function IcIndexPage() {
   const areas = [...new Set(hubs.map((h) => h.area))]
   return (
     <div className="min-h-svh bg-[#f7f8fa]">
-      <SiteHeader />
+      <SiteHeader showAppBanner={false} />
       <main className="mx-auto flex max-w-5xl flex-col gap-8 px-4 pb-12 pt-5">
         <div>
-          <h1 className="border-l-4 border-primary pl-2.5 text-xl font-extrabold leading-snug text-[#0f2a52] sm:text-2xl">
+          <h1 className="border-l-4 border-primary pl-2.5 text-xl font-bold leading-snug text-[#0f2a52] sm:text-2xl">
             IC一覧
           </h1>
           <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">

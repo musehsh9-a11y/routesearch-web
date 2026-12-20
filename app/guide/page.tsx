@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export default function GuideIndexPage() {
   return (
     <div className="min-h-svh bg-[#f7f8fa]">
-      <SiteHeader />
+      <SiteHeader showAppBanner={false} />
       <main className="mx-auto flex max-w-5xl flex-col gap-8 px-4 pb-12 pt-5">
         <div>
           <nav aria-label="パンくず" className="flex flex-wrap items-center gap-1 text-xs text-slate-500">
@@ -23,7 +23,7 @@ export default function GuideIndexPage() {
             <ChevronRight className="size-3.5" />
             <span aria-current="page">解説記事</span>
           </nav>
-          <h1 className="mt-3 border-l-4 border-primary pl-2.5 text-xl font-extrabold leading-snug text-[#0f2a52] sm:text-2xl">
+          <h1 className="mt-3 border-l-4 border-primary pl-2.5 text-xl font-bold leading-snug text-[#0f2a52] sm:text-2xl">
             ETC割引・高速料金の解説記事
           </h1>
         </div>
@@ -32,7 +32,7 @@ export default function GuideIndexPage() {
           <div className="divide-y divide-slate-100 overflow-hidden rounded-md border border-slate-200 bg-white">
             {guides.map((g) => (
               <Link key={g.slug} href={`/guide/${g.slug}/`} className="block px-4 py-4 transition-colors hover:bg-blue-50/60">
-                <span className="block text-[15px] font-extrabold text-slate-800">{g.title}</span>
+                <span className="block text-[15px] font-bold text-slate-800">{g.title}</span>
                 <span className="mt-1 block text-sm leading-relaxed text-slate-600">{g.description}</span>
               </Link>
             ))}

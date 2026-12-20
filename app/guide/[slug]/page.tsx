@@ -6,7 +6,7 @@ import { ChevronRight } from "lucide-react"
 import { SITE_URL } from "@/app/layout"
 import { Button } from "@/components/ui/button"
 import { SectionTitle, SiteFooter, SiteHeader } from "@/components/site-shell"
-import { guideBySlug, guides } from "@/lib/guides"
+import { GUIDES_PUBLISHED, GUIDES_UPDATED, guideBySlug, guides } from "@/lib/guides"
 
 export function generateStaticParams() {
   return guides.map((g) => ({ slug: g.slug }))
@@ -46,6 +46,10 @@ export default async function GuidePage({
         headline: guide.title,
         description: guide.description,
         inLanguage: "ja",
+        datePublished: GUIDES_PUBLISHED,
+        dateModified: GUIDES_UPDATED,
+        author: { "@type": "Organization", name: "高速料金計算", url: SITE_URL },
+        publisher: { "@type": "Organization", name: "高速料金計算", url: SITE_URL },
         mainEntityOfPage: `${SITE_URL}/guide/${slug}/`,
       },
       {
@@ -61,7 +65,7 @@ export default async function GuidePage({
   return (
     <div className="min-h-svh bg-[#f7f8fa]">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <SiteHeader />
+      <SiteHeader showAppBanner={false} />
       <main className="mx-auto flex max-w-3xl flex-col gap-8 px-4 pb-12 pt-5">
         <div>
           <nav aria-label="パンくず" className="flex flex-wrap items-center gap-1 text-xs text-slate-500">
@@ -71,10 +75,13 @@ export default async function GuidePage({
             <ChevronRight className="size-3.5" />
             <span aria-current="page">{guide.title}</span>
           </nav>
-          <h1 className="mt-3 border-l-4 border-primary pl-2.5 text-xl font-extrabold leading-snug text-[#0f2a52] sm:text-2xl">
+          <h1 className="mt-3 border-l-4 border-primary pl-2.5 text-xl font-bold leading-snug text-[#0f2a52] sm:text-2xl">
             {guide.title}
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-slate-600">{guide.description}</p>
+          <p className="mt-1.5 text-xs text-slate-500">
+            公開日：{GUIDES_PUBLISHED}／最終更新日：{GUIDES_UPDATED}
+          </p>
         </div>
         {guide.sections.map((s) => (
           <section key={s.heading} className="flex flex-col gap-3">
