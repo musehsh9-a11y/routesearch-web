@@ -146,6 +146,10 @@ for (const key of keys) {
   if (Object.keys(v).length) vehicles[key] = v
 }
 
+const prevOk = Object.values(existing.pairs).filter(Boolean).length
+if (ok < prevOk - 10)
+  throw new Error(`ok pairs dropped ${prevOk} -> ${ok}; aborting sync (shard regression?)`)
+
 const fetchedAt = new Date().toISOString()
 fs.writeFileSync("data/pairs.json", JSON.stringify({ fetchedAt, pairs }))
 fs.writeFileSync("data/pairs-vehicles.json", JSON.stringify({ fetchedAt, pairs: vehicles }))
