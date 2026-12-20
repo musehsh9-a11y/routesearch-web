@@ -58,7 +58,7 @@ export async function generateMetadata({
   ]
     .filter(Boolean)
     .join("、")
-  const description = `${cityPair ? `${from.name}ICから${to.name}IC` : `${cityName(from)}から${cityName(to)}（${from.name}IC→${to.name}IC）`}の高速料金は、普通車ETCで${yen(data?.fares.etc)}、通常料金${yen(data?.fares.normal)}${discountText ? `、${discountText}` : ""}。${km}${pairsFetchedDate ?? ""}時点の料金です。`
+  const description = `${cityPair ? `${from.name}ICから${to.name}IC` : `${cityName(from)}から${cityName(to)}（${from.name}IC→${to.name}IC）`}の高速料金は、普通車ETCで${yen(data?.fares.etc)}${data?.fares.normal != null ? `、通常料金${yen(data.fares.normal)}` : ""}${discountText ? `、${discountText}` : ""}。${km}${pairsFetchedDate ?? ""}時点の料金です。`
   return {
     title: { absolute: title },
     description,
@@ -108,7 +108,7 @@ export default async function PairPage({
       q: cityPair
         ? `${from.name}ICから${to.name}ICまでの高速料金はいくらですか？`
         : `${cF}から${cT}までの高速料金はいくらですか？`,
-      a: `${from.name}ICから${to.name}ICまで、普通車の場合、ETC料金は${yen(data.fares.etc)}、通常料金（現金・カード）は${yen(data.fares.normal)}です。`,
+      a: `${from.name}ICから${to.name}ICまで、普通車の場合、ETC料金は${yen(data.fares.etc)}${data.fares.normal != null ? `、通常料金（現金・カード）は${yen(data.fares.normal)}` : ""}です。`,
     },
     {
       q: `${from.name}ICから${to.name}ICまでの距離と所要時間は？`,
@@ -235,7 +235,7 @@ export default async function PairPage({
               : `${cF}${["higashiosaka-minami", "yokohama-machida", "gifu-hashima"].includes(from.slug) ? `（代表IC：${from.name}IC）` : ""}から${cT}${["higashiosaka-minami", "yokohama-machida", "gifu-hashima"].includes(to.slug) ? `（代表IC：${to.name}IC）` : ""}`}
             までの高速料金は、普通車・ETCで
             <strong className="text-slate-900">{yen(data.fares.etc)}</strong>
-            （通常料金{yen(data.fares.normal)}）。
+            {data.fares.normal != null && <>（通常料金{yen(data.fares.normal)}）</>}。
             {data.fares.midnight != null && data.fares.holiday != null && data.fares.midnight === data.fares.holiday && (
               <>深夜・休日割引なら<strong className="text-slate-900">{yen(data.fares.midnight)}</strong>。</>
             )}
