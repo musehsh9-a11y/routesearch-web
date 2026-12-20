@@ -90,6 +90,9 @@ const FARE_UNCONNECTED_NODES = [
   { node_id: "SANIN_KINKI-11", name: "余部", yomi: "あまるべ" },
   { node_id: "SANIN_KINKI-12", name: "香住", yomi: "かすみ" },
   { node_id: "SANIN_KINKI-13", name: "佐津", yomi: "さつ" },
+  // 2026-11-28開通の滝室坂道路（無料区間）。料金接続までは候補に出さない
+  { node_id: "NAKAKYUSHU-NAMINO", name: "波野", yomi: "なみの" },
+  { node_id: "NAKAKYUSHU-ICHINOMIYA", name: "一の宮", yomi: "いちのみや" },
 ]
 
 // 高速八重洲線の長期閉鎖（2025-04-05〜2035年度、首都高公式）で利用できない
@@ -100,6 +103,8 @@ const FARE_UNCONNECTED_NODES = [
 const CLOSED_NODES = [
   { node_id: "STN-013", name: "八重洲", yomi: "やえす" },
   { node_id: "STN-014", name: "丸の内", yomi: "まるのうち" },
+  // 新富町出口は2026-10-18廃止（首都高公式）。ic-nodes.json からも除外済み
+  { node_id: "STN-003", name: "新富町", yomi: "しんとみちょう", abolished: true },
 ]
 const CLOSED_IDS = new Set(CLOSED_NODES.map((n) => n.node_id))
 
@@ -107,7 +112,9 @@ function closedError(node) {
   return apiError(
     404,
     "ic_closed",
-    `${node.name}は高速八重洲線の長期閉鎖（2035年度まで）のため利用できません`,
+    node.abolished
+      ? `${node.name}出口は2026年10月18日に廃止されたため利用できません`
+      : `${node.name}は高速八重洲線の長期閉鎖（2035年度まで）のため利用できません`,
   )
 }
 const FARE_UNCONNECTED_IDS = new Set(FARE_UNCONNECTED_NODES.map((n) => n.node_id))
@@ -145,6 +152,88 @@ async function loadNodeMeta(url, env) {
   const res = await env.ASSETS.fetch(new URL("/node-meta.json", url.origin).toString())
   nodeMetaCache = await res.json()
   return nodeMetaCache
+}
+
+// ---------- 端点制限の補正（2026-12-20 ノード全数修正） ----------
+// 事前計算シャード再生成までは、ゲートウェイ応答が旧データのままで
+// 方向違反・ETC専用違反を素通り／近傍差し替えで打ち消す場合がある。
+// public/node-restrictions.json（エンジン nodes.json から生成）の
+// [route, ord, ord_group, entry, exit, entry_dir, exit_dir,
+//  entry_etc_dir, exit_etc_dir] で Web 層でも同じ判定を効かせる。
+let restrictionsCache = null
+async function loadRestrictions(url, env) {
+  if (restrictionsCache) return restrictionsCache
+  try {
+    const res = await env.ASSETS.fetch(
+      new URL("/node-restrictions.json", url.origin).toString(),
+    )
+    restrictionsCache = res.ok ? (await res.json()).nodes : {}
+  } catch {
+    restrictionsCache = {}
+  }
+  return restrictionsCache
+}
+
+function ordSignRes(a, b) {
+  if (!a || !b || !a[0] || a[0] !== b[0]) return null
+  if ((a[2] ?? "") !== (b[2] ?? "")) return null
+  if (a[1] == null || b[1] == null) return null
+  const d = b[1] - a[1]
+  return d > 0 ? 1 : d < 0 ? -1 : 0
+}
+
+// 計算前に確定する硬い違反（出入り不可・同一路線の方面違反）
+function hardViolation(fromId, toId, res) {
+  const f = res[fromId]
+  const t = res[toId]
+  if (f && f[3] === "no") return `entry_not_allowed: ${fromId}`
+  if (t && t[4] === "no") return `exit_not_allowed: ${toId}`
+  const sign = ordSignRes(f, t)
+  if (sign && f && f[5] != null && sign !== f[5]) {
+    return `entry_direction_not_allowed: ${fromId}`
+  }
+  if (sign && t && t[6] != null && sign !== t[6]) {
+    return `exit_direction_not_allowed: ${toId}`
+  }
+  return null
+}
+
+// ゲートウェイ応答への後段判定。passed から端点の実進行方向を求め、
+// 方面違反なら理由文字列を返し、ETC専用端点なら通常料金を抑制する。
+function applyRestrictions(data, fromId, toId, res) {
+  const f = res[fromId]
+  const t = res[toId]
+  if (!f && !t) return null
+  let entrySign = ordSignRes(f, t)
+  let exitSign = entrySign
+  const passed = (data.passed ?? []).map((n) => res[n.node_id])
+  if (entrySign === null) {
+    for (const n of passed.slice(1)) {
+      const sign = ordSignRes(f, n)
+      if (sign) { entrySign = sign; break }
+    }
+  }
+  if (exitSign === null) {
+    for (const n of [...passed.slice(0, -1)].reverse()) {
+      const sign = ordSignRes(n, t)
+      if (sign) { exitSign = sign; break }
+    }
+  }
+  if (f && f[5] != null && entrySign && entrySign !== f[5]) {
+    return `entry_direction_not_allowed: ${fromId}`
+  }
+  if (t && t[6] != null && exitSign && exitSign !== t[6]) {
+    return `exit_direction_not_allowed: ${toId}`
+  }
+  let etcRestricted = (f && f[3] === "etc") || (t && t[4] === "etc")
+  if (!etcRestricted && f && f[7] != null) {
+    etcRestricted = entrySign === null || entrySign === f[7]
+  }
+  if (!etcRestricted && t && t[8] != null) {
+    etcRestricted = exitSign === null || exitSign === t[8]
+  }
+  if (etcRestricted && data.fares) data.fares.normal = null
+  return null
 }
 
 let segmentDistCache = null
@@ -398,8 +487,19 @@ async function friendlyFare(url, env) {
     points.push(resolved)
   }
 
+  const restrictions = await loadRestrictions(url, env)
   const legs = []
   for (let i = 0; i < points.length - 1; i++) {
+    const hard = hardViolation(
+      points[i].node.node_id, points[i + 1].node.node_id, restrictions,
+    )
+    if (hard) {
+      return apiError(
+        404,
+        "route_not_found",
+        `${points[i].node.name}ICから${points[i + 1].node.name}ICへは出入りできません（方面制限・出入口廃止等）`,
+      )
+    }
     const { status, data } = await callGatewayFare(
       env, points[i].node.node_id, points[i + 1].node.node_id, vehicleClass, departure,
     )
@@ -410,6 +510,16 @@ async function friendlyFare(url, env) {
         status === 404
           ? `${points[i].node.name}ICから${points[i + 1].node.name}ICの料金データが見つかりません`
           : "料金計算に失敗しました",
+      )
+    }
+    const violation = applyRestrictions(
+      data, points[i].node.node_id, points[i + 1].node.node_id, restrictions,
+    )
+    if (violation) {
+      return apiError(
+        404,
+        "route_not_found",
+        `${points[i].node.name}ICから${points[i + 1].node.name}ICへは出入りできません（方面制限・出入口廃止等）`,
       )
     }
     legs.push(data)
@@ -658,6 +768,23 @@ export default {
       if (url.pathname === "/api/fare" && upstream.status === 200) {
         const data = await response.clone().json().catch(() => null)
         if (data && Array.isArray(data.breakdown)) {
+          const restrictions = await loadRestrictions(url, env)
+          const violation =
+            hardViolation(
+              url.searchParams.get("from"), url.searchParams.get("to"), restrictions,
+            ) ??
+            applyRestrictions(
+              data,
+              url.searchParams.get("from"),
+              url.searchParams.get("to"),
+              restrictions,
+            )
+          if (violation) {
+            return Response.json(
+              { error: "fare_not_available", reason: violation },
+              { status: 404 },
+            )
+          }
           const meta = await loadNodeMeta(url, env)
           data.breakdown = fixBreakdown(data.breakdown, meta)
           if (hasUnknownKm(data.breakdown) || data.distance_km == null) {
@@ -693,3 +820,6 @@ export default {
     return env.ASSETS.fetch(request)
   },
 }
+
+// 単体テスト用（worker/restrictions.test.mjs）
+export const __restrictionsTest = { hardViolation, applyRestrictions, ordSignRes }
