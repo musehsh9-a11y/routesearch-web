@@ -64,7 +64,7 @@ const TOOLS = [
     name: "search_interchange",
     title: "IC検索",
     description:
-      "高速道路のインターチェンジ（IC）を名前の一部から検索し、候補のnode_id・名称・路線名・緯度経度をJSONで返します。" +
+      "高速道路のインターチェンジ（IC）を名前の一部から検索し、候補のnode_id・名称・路線名・緯度経度をJSONで返します。ひらがな・カタカナの読みでも検索できます。" +
       "get_highway_toll にIC名で渡す前の確認や、同名ICの区別に使ってください。",
     inputSchema: {
       type: "object",
@@ -135,7 +135,7 @@ async function executeTool(name, args, url, env, deps) {
     if (!q) {
       return { status: 400, body: { error: { code: "missing_query", message: "q が必要です" } } }
     }
-    const response = await deps.searchNodes(new URLSearchParams({ q }), env)
+    const response = await deps.searchNodes(new URLSearchParams({ q }), env, url)
     return { status: response.status, body: await response.json().catch(() => null) }
   }
   return null

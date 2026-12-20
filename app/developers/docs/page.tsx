@@ -168,7 +168,7 @@ export default function ApiDocsPage() {
 
         <section className="flex flex-col gap-4">
           <H2>IC検索 GET /api/v1/nodes</H2>
-          <p>IC名の一部から候補を検索し、料金計算に使うnode_idを取得します。</p>
+          <p>IC名の一部から候補を検索し、料金計算に使うnode_idを取得します。IC名はひらがな・カタカナの読みでも検索できます（例：とうきょう、スイタ）。</p>
           <Table
             head={["パラメータ", "必須", "説明"]}
             rows={[["q", "必須", "検索文字列（IC名の一部。例：名古屋）"]]}

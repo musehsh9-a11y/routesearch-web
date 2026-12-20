@@ -114,6 +114,7 @@
               return {
                 label: r[1] + "IC",
                 name: r[1],
+                yomi: r[6] || "",
                 sub: r[2] || "",
                 coord: r[4] + "," + r[5],
                 order: i,
@@ -130,16 +131,25 @@
     return icNodesPromise;
   }
 
+  // カタカナ→ひらがな（読み仮名との照合用）
+  function toHiragana(s) {
+    return s.replace(/[ァ-ヶ]/g, function (c) {
+      return String.fromCharCode(c.charCodeAt(0) - 0x60);
+    });
+  }
+
   // ローカルIC検索。完全一致→前方一致→部分一致、同じ順位では短い名前を先に。
+  // ひらがな・カタカナ入力は読み仮名（yomi）と照合する。
   function localIcSuggest(q) {
     var key = q.replace(/(IC|ＩＣ)$/i, "");
     if (!key) return [];
+    var kana = toHiragana(key).replace(/いしー$/, "");
     var hits = [];
     for (var i = 0; i < icNodes.length; i++) {
       var n = icNodes[i];
-      var rank = n.name === key ? 0
-        : n.name.indexOf(key) === 0 ? 1
-        : n.name.indexOf(key) >= 0 ? 2
+      var rank = n.name === key || (n.yomi && n.yomi === kana) ? 0
+        : n.name.indexOf(key) === 0 || (n.yomi && n.yomi.indexOf(kana) === 0) ? 1
+        : n.name.indexOf(key) >= 0 || (n.yomi && n.yomi.indexOf(kana) >= 0) ? 2
         : -1;
       if (rank >= 0) hits.push({ rank: rank, node: n });
     }

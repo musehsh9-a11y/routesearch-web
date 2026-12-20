@@ -136,7 +136,7 @@ function loadIcNodes(): Promise<NodeItem[]> {
   if (!icNodesPromise) {
     icNodesPromise = fetch("/ic-nodes.json")
       .then((r) => r.json())
-      .then((rows: [string, string, string, string, number, number][]) =>
+      .then((rows: [string, string, string, string, number, number, string?][]) =>
         rows.map(([node_id, name, route_name, kind, lat, lon]) => ({
           node_id,
           name,

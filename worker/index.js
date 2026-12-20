@@ -64,8 +64,8 @@ async function loadIcNodes(url, env) {
   if (icNodesCache) return icNodesCache
   const res = await env.ASSETS.fetch(new URL("/ic-nodes.json", url.origin).toString())
   const rows = await res.json()
-  icNodesCache = rows.map(([node_id, name, route_name, kind, lat, lon]) => ({
-    node_id, name, route_name, kind, lat, lon,
+  icNodesCache = rows.map(([node_id, name, route_name, kind, lat, lon, yomi]) => ({
+    node_id, name, route_name, kind, lat, lon, yomi: yomi ?? "",
   }))
   return icNodesCache
 }
@@ -150,6 +150,18 @@ function apiError(status, code, message, extra = {}) {
   return Response.json({ error: { code, message, ...extra } }, { status })
 }
 
+// ひらがな・カタカナ入力を読み仮名と照合するための正規化。
+// カタカナ→ひらがな、末尾の「IC」「いしー」を落とす。
+function normalizeKana(value) {
+  return value
+    .trim()
+    .replace(/(IC|ＩＣ)$/i, "")
+    .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
+    .replace(/いしー$/, "")
+}
+
+const KANA_RE = /[ぁ-んァ-ヶ]/
+
 // 入力（緯度経度 / IC名 / node_id）をICに解決する。失敗時は { error: Response }
 async function resolvePoint(input, url, env) {
   const value = (input ?? "").trim()
@@ -176,8 +188,15 @@ async function resolvePoint(input, url, env) {
     if (node) return { input: value, node, distanceKm: 0 }
     return { input: value, node: { node_id: value, name: value, route_name: "" }, distanceKm: 0 }
   }
-  const exact = nodes.filter((n) => n.name === value)
-  const pool = exact.length > 0 ? exact : nodes.filter((n) => n.name.startsWith(value))
+  const key = value.replace(/(IC|ＩＣ)$/i, "")
+  const exact = nodes.filter((n) => n.name === key)
+  let pool = exact.length > 0 ? exact : nodes.filter((n) => n.name.startsWith(key))
+  if (pool.length === 0 && KANA_RE.test(key)) {
+    // ひらがな・カタカナ入力は読み仮名で解決する（完全一致→前方一致）
+    const kana = normalizeKana(key)
+    const yomiExact = nodes.filter((n) => n.yomi === kana)
+    pool = yomiExact.length > 0 ? yomiExact : nodes.filter((n) => n.yomi.startsWith(kana))
+  }
   if (pool.length === 0) {
     return { error: apiError(404, "ic_not_found", `ICが見つかりません: ${value}`) }
   }
@@ -332,8 +351,12 @@ async function friendlyFare(url, env) {
   return Response.json(body)
 }
 
-// IC検索（ゲートウェイ /v1/nodes へのプロキシ）。有料APIとMCPで共用する。
-async function searchNodes(searchParams, env) {
+// IC検索。有料API・公開API・MCPで共用する。
+// 漢字入力は従来どおりゲートウェイ /v1/nodes へプロキシし、
+// ひらがな・カタカナ入力は読み仮名でローカル検索する（ゲートウェイは読み検索に未対応）。
+async function searchNodes(searchParams, env, url) {
+  const q = (searchParams.get("q") ?? "").trim()
+  if (url && KANA_RE.test(q)) return searchNodesByYomi(q, env, url)
   const target = new URL(API_ORIGIN)
   target.pathname = "/v1/nodes"
   target.search = searchParams.toString()
@@ -343,6 +366,52 @@ async function searchNodes(searchParams, env) {
   const headers = new Headers(upstream.headers)
   headers.delete("set-cookie")
   return new Response(upstream.body, { status: upstream.status, headers })
+}
+
+async function searchNodesByYomi(q, env, url) {
+  const kana = normalizeKana(q)
+  if (!kana) return Response.json({ nodes: [] })
+  const nodes = await loadIcNodes(url, env)
+  const hits = []
+  for (const [i, n] of nodes.entries()) {
+    const rank = n.yomi === kana || n.name === q ? 0
+      : n.yomi.startsWith(kana) ? 1
+      : n.yomi.includes(kana) || n.name.includes(q) ? 2
+      : -1
+    if (rank >= 0) hits.push({ rank, i, node: n })
+  }
+  hits.sort((a, b) =>
+    a.rank - b.rank || a.node.yomi.length - b.node.yomi.length || a.i - b.i)
+  const picked = hits.slice(0, 20).map((h) => h.node)
+  // route / company はローカルデータに無いので、名前でゲートウェイに問い合わせて補完する。
+  // 補完に失敗しても候補自体は返す。
+  const enriched = new Map()
+  const names = [...new Set(picked.map((n) => n.name))].slice(0, 8)
+  await Promise.all(names.map(async (name) => {
+    try {
+      const target = new URL(API_ORIGIN)
+      target.pathname = "/v1/nodes"
+      target.search = new URLSearchParams({ q: name }).toString()
+      const upstream = env.GATEWAY
+        ? await env.GATEWAY.fetch(target.toString(), { headers: { accept: "application/json" } })
+        : await fetch(target.toString(), { headers: { accept: "application/json" } })
+      const data = await upstream.json().catch(() => null)
+      for (const n of data?.nodes ?? []) enriched.set(n.node_id, n)
+    } catch { /* 補完なしで返す */ }
+  }))
+  return Response.json({
+    nodes: picked.map((n) => ({
+      node_id: n.node_id,
+      name: n.name,
+      yomi: n.yomi,
+      route: enriched.get(n.node_id)?.route ?? "",
+      route_name: enriched.get(n.node_id)?.route_name ?? n.route_name,
+      company: enriched.get(n.node_id)?.company ?? "",
+      kind: n.kind,
+      lat: n.lat,
+      lon: n.lon,
+    })),
+  })
 }
 
 function isFriendlyFare(url) {
@@ -397,7 +466,7 @@ export default {
         fareUrl.pathname = "/api/fare"
         response = await friendlyFare(fareUrl, env)
       } else {
-        response = await searchNodes(url.searchParams, env)
+        response = await searchNodes(url.searchParams, env, url)
       }
       if (response.status === 200 || response.status === 404) {
         await recordUsage(env, auth)
@@ -406,6 +475,10 @@ export default {
     }
     if (isFriendlyFare(url)) {
       return withCors(await friendlyFare(url, env))
+    }
+    if (url.pathname === "/api/nodes") {
+      // ウィジェットの予測検索フォールバックと計算機UIのIC候補が叩く
+      return withCors(await searchNodes(url.searchParams, env, url))
     }
     if (url.pathname.startsWith("/api/")) {
       const target = new URL(API_ORIGIN)
