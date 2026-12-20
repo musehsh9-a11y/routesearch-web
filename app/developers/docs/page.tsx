@@ -125,8 +125,8 @@ export default function ApiDocsPage() {
           <Code>{`{
   "from": {
     "input": "35.6812,139.7671",
-    "ic": { "node_id": "STN-013", "name": "八重洲", "route_name": "八重洲線" },
-    "distance_to_ic_km": 0.2
+    "ic": { "node_id": "STN-001", "name": "宝町", "route_name": "都心環状線" },
+    "distance_to_ic_km": 0.8
   },
   "to": {
     "input": "34.7025,135.4959",
@@ -135,17 +135,17 @@ export default function ApiDocsPage() {
   },
   "vehicle_class": "ordinary",
   "departure": "2026-12-20T10:00:00+09:00",
-  "distance_km": 510.9,
-  "duration_min": 365,
+  "distance_km": 515.9,
+  "duration_min": 369,
   "toll": {
     "normal": 14560,
-    "etc": 13040,
-    "midnight": 9370,
+    "etc": 13220,
+    "midnight": 9510,
     "holiday": null,
-    "applied": 13040,
+    "applied": 13220,
     "discount": null
   },
-  "route": "首都高速道路 → 東名高速道路 → 新東名高速道路 → 伊勢湾岸道 → …",
+  "route": "",
   "data_version": "2026-12-17.59"
 }`}</Code>
           <Table
@@ -161,7 +161,7 @@ export default function ApiDocsPage() {
             ]}
           />
           <p className="text-xs text-slate-500">
-            ※レスポンス例は2026-12-19時点の実データ（routeは途中まで表示）。実際の値は区間・日時・料金改定で変わります。
+            ※レスポンス例は2026-12-20時点の実データ。実際の値は区間・日時・料金改定で変わります。
             同名のICが離れた場所に複数ある場合は、候補一覧つきの400エラーを返します。その場合は緯度経度かnode_idで指定してください。
           </p>
         </section>

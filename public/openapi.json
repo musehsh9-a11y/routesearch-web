@@ -129,11 +129,11 @@
                   "from": {
                     "input": "35.6812,139.7671",
                     "ic": {
-                      "node_id": "STN-013",
-                      "name": "八重洲",
-                      "route_name": "八重洲線"
+                      "node_id": "STN-001",
+                      "name": "宝町",
+                      "route_name": "都心環状線"
                     },
-                    "distance_to_ic_km": 0.2
+                    "distance_to_ic_km": 0.8
                   },
                   "to": {
                     "input": "34.7025,135.4959",
@@ -146,17 +146,17 @@
                   },
                   "vehicle_class": "ordinary",
                   "departure": "2026-12-20T10:00:00+09:00",
-                  "distance_km": 510.9,
-                  "duration_min": 365,
+                  "distance_km": 515.9,
+                  "duration_min": 369,
                   "toll": {
                     "normal": 14560,
-                    "etc": 13040,
-                    "midnight": 9370,
+                    "etc": 13220,
+                    "midnight": 9510,
                     "holiday": null,
-                    "applied": 13040,
+                    "applied": 13220,
                     "discount": null
                   },
-                  "route": "首都高速道路 → 東名高速道路 → 新東名高速道路 → 伊勢湾岸道 → 東海環状自動車道 → 新名神高速道路 → 京滋バイパス → 第二京阪道路 → 近畿自動車道 → 阪神高速道路",
+                  "route": "",
                   "data_version": "2026-12-17.59"
                 }
               }
@@ -220,7 +220,7 @@
                 "example": {
                   "error": {
                     "code": "route_not_found",
-                    "message": "八重洲ICから梅田ICの料金データが見つかりません"
+                    "message": "宝町ICから梅田ICの料金データが見つかりません"
                   }
                 }
               }
@@ -430,15 +430,15 @@
             "properties": {
               "node_id": {
                 "type": "string",
-                "example": "STN-013"
+                "example": "STN-001"
               },
               "name": {
                 "type": "string",
-                "example": "八重洲"
+                "example": "宝町"
               },
               "route_name": {
                 "type": "string",
-                "example": "八重洲線"
+                "example": "都心環状線"
               }
             },
             "required": [
@@ -450,7 +450,7 @@
           "distance_to_ic_km": {
             "type": "number",
             "description": "入力地点からICまでの直線距離（km）",
-            "example": 0.2
+            "example": 0.8
           }
         },
         "required": [
@@ -497,7 +497,7 @@
               "null"
             ],
             "description": "高速道路の走行距離（km）",
-            "example": 510.9
+            "example": 515.9
           },
           "duration_min": {
             "type": [
@@ -505,7 +505,7 @@
               "null"
             ],
             "description": "所要時間の目安（分）",
-            "example": 365
+            "example": 369
           },
           "toll": {
             "type": "object",
@@ -616,11 +616,11 @@
               "properties": {
                 "node_id": {
                   "type": "string",
-                  "example": "STN-013"
+                  "example": "STN-001"
                 },
                 "name": {
                   "type": "string",
-                  "example": "八重洲"
+                  "example": "宝町"
                 },
                 "lat": {
                   "type": [
