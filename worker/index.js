@@ -90,10 +90,56 @@ const FARE_UNCONNECTED_NODES = [
   { node_id: "SANIN_KINKI-11", name: "余部", yomi: "あまるべ" },
   { node_id: "SANIN_KINKI-12", name: "香住", yomi: "かすみ" },
   { node_id: "SANIN_KINKI-13", name: "佐津", yomi: "さつ" },
-  // 2026-11-28開通の滝室坂道路（無料区間）。料金接続までは候補に出さない
-  { node_id: "NAKAKYUSHU-NAMINO", name: "波野", yomi: "なみの" },
-  { node_id: "NAKAKYUSHU-ICHINOMIYA", name: "一の宮", yomi: "いちのみや" },
+  // ハーバーハイウェイ（神戸市、1区間150円・2区間300円）。阪神高速との
+  // 乗継割引はなく別途料金が必要で、一般道経由乗継も割引対象のため
+  // 一律加算はしない。明示経由時の区間数（1/2区間）が端点だけでは
+  // 確定できないため加算は未実装で、候補に出さず portal 接続もしない。
+  { node_id: "HARBOR-01", name: "新港ランプ", yomi: "しんこうらんぷ" },
+  { node_id: "HARBOR-02", name: "摩耶ランプ", yomi: "まやらんぷ" },
+  { node_id: "HARBOR-03", name: "高羽ランプ", yomi: "たかはらんぷ" },
 ]
+
+// 滝室坂道路（波野〜一の宮、6.3km・無料、2026-11-28開通）は既存高速網
+// から孤立している。両端点がこの組の場合のみ Web 層でローカル合成し
+// （0円・6.3km）、片端点のみは明示エラーにする（近傍IC差し替えで
+// 別ICの料金を黙って返さない）。竹田阿蘇道路の開通で既存網に接続
+// したらこの特例を外す。
+const NAMINO_PAIR = ["NAKAKYUSHU-NAMINO", "NAKAKYUSHU-ICHINOMIYA"]
+const NAMINO_NAMES = { "NAKAKYUSHU-NAMINO": "波野", "NAKAKYUSHU-ICHINOMIYA": "一の宮" }
+function isNaminoPair(a, b) {
+  return NAMINO_PAIR.includes(a) && NAMINO_PAIR.includes(b) && a !== b
+}
+function naminoLeg(fromId, toId) {
+  return {
+    fares: { normal: 0, etc: 0, midnight: 0, holiday: 0 },
+    applied: { etc: 0, basis: null },
+    distance_km: 6.3,
+    breakdown: [{
+      route_id: "NAKAKYUSHU", route_name: "中九州横断道路",
+      company_id: "MLIT", km: 6.3, fare_share: 0,
+    }],
+    passed: [fromId, toId].map((id) => ({ node_id: id, name: NAMINO_NAMES[id] })),
+    data_version: "2026-12-20.61",
+  }
+}
+
+// 本別JCTはハーフJCTで、釧路方面（本別IC・浦幌〜釧路別保）と足寄ICの
+// 相互通行ができない。エンジン側は graph restricted_pairs で遮断するが、
+// 事前計算シャード再生成まではゲートウェイが直通料金を返すため、
+// Web 層でも端点の組で弾く。
+const DOTO_KUSHIRO_SIDE = new Set([
+  "DOTO-12",
+  ...Array.from({ length: 9 }, (_, i) => `SUPP-FREE19-${131 + i}`),
+])
+function isDotoForbiddenPair(a, b) {
+  return (DOTO_KUSHIRO_SIDE.has(a) && b === "DOTO-13") ||
+    (DOTO_KUSHIRO_SIDE.has(b) && a === "DOTO-13")
+}
+
+// 池田木部第二（HSN-112B）は第一（HSN-112）と同一料金地点（阪神公式
+// 料金ガイドでも「池田木部」単一表記）で、kvペアも複製済み。ゲート
+// ウェイのKV同期までは第一として問い合わせる。
+const GATEWAY_ALIAS = { "HSN-112B": "HSN-112" }
 
 // 高速八重洲線の長期閉鎖（2025-04-05〜2035年度、首都高公式）で利用できない
 // 出入口。検索候補・最寄りIC解決から外し（ic-nodes.json からも除外済み）、
@@ -490,9 +536,18 @@ async function friendlyFare(url, env) {
   const restrictions = await loadRestrictions(url, env)
   const legs = []
   for (let i = 0; i < points.length - 1; i++) {
-    const hard = hardViolation(
-      points[i].node.node_id, points[i + 1].node.node_id, restrictions,
-    )
+    const fromId = points[i].node.node_id
+    const toId = points[i + 1].node.node_id
+    if (isNaminoPair(fromId, toId)) {
+      legs.push(naminoLeg(fromId, toId))
+      continue
+    }
+    if (NAMINO_PAIR.includes(fromId) || NAMINO_PAIR.includes(toId)) {
+      const node = NAMINO_PAIR.includes(fromId) ? points[i].node : points[i + 1].node
+      return unconnectedError({ name: NAMINO_NAMES[node.node_id] ?? node.name })
+    }
+    const hard = hardViolation(fromId, toId, restrictions) ??
+      (isDotoForbiddenPair(fromId, toId) ? "doto_half_jct" : null)
     if (hard) {
       return apiError(
         404,
@@ -501,7 +556,8 @@ async function friendlyFare(url, env) {
       )
     }
     const { status, data } = await callGatewayFare(
-      env, points[i].node.node_id, points[i + 1].node.node_id, vehicleClass, departure,
+      env, GATEWAY_ALIAS[fromId] ?? fromId, GATEWAY_ALIAS[toId] ?? toId,
+      vehicleClass, departure,
     )
     if (status !== 200 || !data) {
       return apiError(
@@ -735,6 +791,8 @@ export default {
     }
     if (url.pathname.startsWith("/api/")) {
       // node_id 形式の素通しでも料金未接続・閉鎖中ノードは同じ応答にする
+      let aliasFrom = null
+      let aliasTo = null
       if (url.pathname === "/api/fare") {
         for (const key of ["from", "to"]) {
           const value = (url.searchParams.get(key) ?? "").trim()
@@ -745,10 +803,41 @@ export default {
           const closed = CLOSED_NODES.find((n) => n.node_id === value)
           if (closed) return closedError(closed)
         }
+        const fromId = (url.searchParams.get("from") ?? "").trim()
+        const toId = (url.searchParams.get("to") ?? "").trim()
+        if (isNaminoPair(fromId, toId)) {
+          const leg = naminoLeg(fromId, toId)
+          return Response.json({
+            from: { node_id: fromId, name: NAMINO_NAMES[fromId], route: "NAKAKYUSHU", company: "MLIT" },
+            to: { node_id: toId, name: NAMINO_NAMES[toId], route: "NAKAKYUSHU", company: "MLIT" },
+            vehicle_class: url.searchParams.get("class") ?? "ordinary",
+            distance_km: leg.distance_km,
+            duration_min: Math.round((leg.distance_km / 84) * 60),
+            fares: leg.fares,
+            applied: leg.applied,
+            breakdown: leg.breakdown,
+            passed: leg.passed,
+            data_version: leg.data_version,
+          })
+        }
+        if (NAMINO_PAIR.includes(fromId) || NAMINO_PAIR.includes(toId)) {
+          const id = NAMINO_PAIR.includes(fromId) ? fromId : toId
+          return unconnectedError({ name: NAMINO_NAMES[id] })
+        }
+        if (isDotoForbiddenPair(fromId, toId)) {
+          return Response.json(
+            { error: "fare_not_available", reason: "doto_half_jct" },
+            { status: 404 },
+          )
+        }
+        aliasFrom = GATEWAY_ALIAS[fromId] ? fromId : null
+        aliasTo = GATEWAY_ALIAS[toId] ? toId : null
       }
       const target = new URL(API_ORIGIN)
       target.pathname = "/v1/" + url.pathname.slice("/api/".length)
       target.search = url.search
+      if (aliasFrom) target.searchParams.set("from", GATEWAY_ALIAS[aliasFrom])
+      if (aliasTo) target.searchParams.set("to", GATEWAY_ALIAS[aliasTo])
       const upstream = env.GATEWAY
         ? await env.GATEWAY.fetch(target.toString(), {
             method: "GET",
@@ -784,6 +873,22 @@ export default {
               { error: "fare_not_available", reason: violation },
               { status: 404 },
             )
+          }
+          // 池田木部第二は第一として問い合わせたので表示を戻す
+          if (aliasFrom && data.from?.node_id === GATEWAY_ALIAS[aliasFrom]) {
+            data.from = { ...data.from, node_id: aliasFrom, name: "池田木部第二" }
+          }
+          if (aliasTo && data.to?.node_id === GATEWAY_ALIAS[aliasTo]) {
+            data.to = { ...data.to, node_id: aliasTo, name: "池田木部第二" }
+          }
+          for (const entry of data.passed ?? []) {
+            if (aliasFrom && entry.node_id === GATEWAY_ALIAS[aliasFrom]) {
+              entry.node_id = aliasFrom
+              entry.name = "池田木部第二"
+            } else if (aliasTo && entry.node_id === GATEWAY_ALIAS[aliasTo]) {
+              entry.node_id = aliasTo
+              entry.name = "池田木部第二"
+            }
           }
           const meta = await loadNodeMeta(url, env)
           data.breakdown = fixBreakdown(data.breakdown, meta)
@@ -822,4 +927,7 @@ export default {
 }
 
 // 単体テスト用（worker/restrictions.test.mjs）
-export const __restrictionsTest = { hardViolation, applyRestrictions, ordSignRes }
+export const __restrictionsTest = {
+  hardViolation, applyRestrictions, ordSignRes,
+  isNaminoPair, naminoLeg, isDotoForbiddenPair, NAMINO_PAIR,
+}

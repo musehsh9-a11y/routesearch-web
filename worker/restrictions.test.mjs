@@ -37,3 +37,25 @@ test("exit_etc_dir は到着方向が一致する場合のみ抑制", () => {
   applyRestrictions(fromD, "D", "F", res) // sign=+1
   assert.equal(fromD.fares.normal, 1000)
 })
+
+const { isNaminoPair, naminoLeg, isDotoForbiddenPair } = __restrictionsTest
+
+test("波野〜一の宮は両端点の組のみローカル合成（0円・6.3km）", () => {
+  assert.equal(isNaminoPair("NAKAKYUSHU-NAMINO", "NAKAKYUSHU-ICHINOMIYA"), true)
+  assert.equal(isNaminoPair("NAKAKYUSHU-ICHINOMIYA", "NAKAKYUSHU-NAMINO"), true)
+  assert.equal(isNaminoPair("NAKAKYUSHU-NAMINO", "NAKAKYUSHU-NAMINO"), false)
+  assert.equal(isNaminoPair("NAKAKYUSHU-NAMINO", "TOMEI-01"), false)
+  const leg = naminoLeg("NAKAKYUSHU-NAMINO", "NAKAKYUSHU-ICHINOMIYA")
+  assert.deepEqual(leg.fares, { normal: 0, etc: 0, midnight: 0, holiday: 0 })
+  assert.equal(leg.distance_km, 6.3)
+  assert.equal(leg.breakdown.length, 1)
+  assert.equal(leg.breakdown[0].fare_share, 0)
+})
+
+test("本別JCTハーフ: 釧路方面⇔足寄は不可、池田⇔足寄は可", () => {
+  assert.equal(isDotoForbiddenPair("DOTO-12", "DOTO-13"), true)
+  assert.equal(isDotoForbiddenPair("DOTO-13", "SUPP-FREE19-131"), true)
+  assert.equal(isDotoForbiddenPair("SUPP-FREE19-139", "DOTO-13"), true)
+  assert.equal(isDotoForbiddenPair("DOTO-11", "DOTO-13"), false)
+  assert.equal(isDotoForbiddenPair("DOTO-12", "SUPP-FREE19-131"), false)
+})
