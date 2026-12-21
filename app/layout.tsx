@@ -87,6 +87,11 @@ export default function RootLayout({
     <html lang="ja" className={cn("antialiased", "font-sans", notoSansJp.variable)}>
       <body>
         <script
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1068770674982885"
+          crossOrigin="anonymous"
+        />
+        <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
