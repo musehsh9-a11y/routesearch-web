@@ -70,15 +70,9 @@ let icNodesCache = null
 // 復帰手順: 料金接続と本番回答を確認したら、ic-nodes.json に行を戻し
 // （大栄JCTはJCTなので元々 ic-nodes.json には無い）、このリストから消す。
 const FARE_UNCONNECTED_NODES = [
-  { node_id: "TOKUSHIMA-AWAI", name: "阿波市場スマート", yomi: "あわしじょうすまーと" },
-  { node_id: "KITA_KANTO-SHIMOTSUKE", name: "下野スマート", yomi: "しもつけすまーと" },
   { node_id: "KYUSHU_CHUO-HINOKAGE", name: "日之影深角", yomi: "ひのかげふかすみ" },
   { node_id: "KENODO-DAIEI-JCT", name: "大栄JCT", yomi: "たいえい" },
-  { node_id: "ONAHAMA-SONO", name: "いわき添野", yomi: "いわきそえの" },
   { node_id: "SANEN-HAMAMATSU-INASA-KITA", name: "浜松いなさ北", yomi: "はままついなさきた" },
-  { node_id: "HAKODATE_ESASHI-HOKUTO", name: "北斗追分", yomi: "ほくとおいわけ" },
-  { node_id: "ABUKUMA-TAKINE", name: "滝根", yomi: "たきね" },
-  { node_id: "DEJIMA-02", name: "早坂町", yomi: "はやさかまち" },
   { node_id: "SANIN_KINKI-03", name: "福部", yomi: "ふくべ" },
   { node_id: "SANIN_KINKI-04", name: "大谷", yomi: "おおたに" },
   { node_id: "SANIN_KINKI-05", name: "岩美", yomi: "いわみ" },
@@ -105,12 +99,6 @@ const FARE_UNCONNECTED_NODES = [
   // 2026-12-21 .63全数走査で追加。出入り可なのに自ペア以外全無回答
   // （料金未接続）の堺泉北道路4件・川平有料道路2件。山陰近畿11件等は
   // 上のリストで除外済み、波野〜一の宮はローカル合成があるため候補に残す。
-  { node_id: "SAKAI_SENBOKU-01", name: "太平寺", yomi: "たいへいじ" },
-  { node_id: "SAKAI_SENBOKU-02", name: "平井", yomi: "ひらい" },
-  { node_id: "SAKAI_SENBOKU-03", name: "菱木", yomi: "ひしき" },
-  { node_id: "SAKAI_SENBOKU-05", name: "取石", yomi: "とりいし" },
-  { node_id: "KAWAHIRA-03", name: "女の都", yomi: "めのと" },
-  { node_id: "KAWAHIRA-04", name: "長与", yomi: "ながよ" },
   // 同走査で候補（ic-nodes.json）に残っていた出入り不可（entry/exit=no）
   // の24件。本線料金所15件と一般道出入りなしの接続点9件で、端点に
   // 選ぶと必ず404になるため候補から外す。料金接続の問題ではないので、
