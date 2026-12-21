@@ -11,7 +11,7 @@ export function SiteHeader({
 }) {
   return (
     <>
-    <header className="sticky top-0 z-40 bg-white shadow-[0_1px_4px_rgba(15,42,82,0.12)]">
+    <header className={`${!showAppBanner && appStrip ? "" : "sticky top-0 z-40"} bg-white shadow-[0_1px_4px_rgba(15,42,82,0.12)]`}>
       {!showAppBanner && appStrip && <AppStrip />}
       <div className="h-1 bg-[#0f2a52]" aria-hidden />
       <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-4">
@@ -65,7 +65,7 @@ export function SiteHeader({
 
 export function AppStrip() {
   return (
-    <section aria-label="アプリの紹介" className="border-b border-slate-200 bg-white">
+    <section aria-label="アプリの紹介" className="sticky top-0 z-40 border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-2">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icon.png" alt="" width={36} height={36} className="size-9 shrink-0 rounded" />
