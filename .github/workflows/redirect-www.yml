@@ -39,7 +39,7 @@ jobs:
               'description': 'trailing slash 308 for page paths',
               'expression': (
                 '(http.host eq "kosoku-ryokin.com"'
-                ' and not (http.request.uri.path like "%/")'
+                ' and not (http.request.uri.path wildcard "*/")'
                 ' and not (http.request.uri.path contains ".")'
                 f' and ({prefix_cond}))'
               ),
