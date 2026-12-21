@@ -229,23 +229,6 @@ export default async function PairPage({
               ? `${from.name}ICから${to.name}ICの高速料金`
               : `${cF}から${cT}の高速料金（${from.name}IC→${to.name}IC）`}
           </h1>
-          <p className="mt-3 max-w-3xl text-[15px] leading-relaxed text-slate-700">
-            {cityPair
-              ? `${from.name}ICから${to.name}IC`
-              : `${cF}${["higashiosaka-minami", "yokohama-machida", "gifu-hashima"].includes(from.slug) ? `（代表IC：${from.name}IC）` : ""}から${cT}${["higashiosaka-minami", "yokohama-machida", "gifu-hashima"].includes(to.slug) ? `（代表IC：${to.name}IC）` : ""}`}
-            までの高速料金は、普通車・ETCで
-            <strong className="text-slate-900">{yen(data.fares.etc)}</strong>
-            {data.fares.normal != null && <>（通常料金{yen(data.fares.normal)}）</>}。
-            {data.fares.midnight != null && data.fares.holiday != null && data.fares.midnight === data.fares.holiday && (
-              <>深夜・休日割引なら<strong className="text-slate-900">{yen(data.fares.midnight)}</strong>。</>
-            )}
-            {data.fares.midnight != null && data.fares.holiday != null && data.fares.midnight !== data.fares.holiday && (
-              <>深夜割引で<strong className="text-slate-900">{yen(data.fares.midnight)}</strong>、休日割引で<strong className="text-slate-900">{yen(data.fares.holiday)}</strong>。</>
-            )}
-            {data.distance_km != null && (
-              <>距離{kmText(data.distance_km)}、所要時間{timeText(data.distance_km)}が目安です。</>
-            )}
-          </p>
           {cityPair && (
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
               {cF}〜{cT}間のICの組み合わせや代替ICの料金は
@@ -277,11 +260,9 @@ export default async function PairPage({
           {yen(roundTripTotal)}です。
         </p>
         <p className="text-xs leading-relaxed text-slate-500">
-          {from.name}IC（{from.route_name}）→{to.name}IC（{to.route_name}）／普通車・平日昼間・税込
-          {pairsFetchedDate && <>／{pairsFetchedDate}時点の料金データ</>}。出典：各道路会社が公表する料金表をもとに算出（
+          普通車・税込{pairsFetchedDate && <>／{pairsFetchedDate}時点</>}（
           <Link href="/about/" className="font-bold text-primary hover:underline">算出方法</Link>
-          ）。
-          割引は対象区間分のみに適用されるため、区間全体では30%引きにならない場合があります。
+          ）・
           <Link href="/guide/midnight-discount/" className="font-bold text-primary hover:underline">深夜割引</Link>
           ・
           <Link href="/guide/holiday-discount/" className="font-bold text-primary hover:underline">休日割引</Link>
