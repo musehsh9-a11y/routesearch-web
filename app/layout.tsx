@@ -70,7 +70,7 @@ export const metadata: Metadata = {
       "lxs8aaX0aoyD7Qhj3N1m6_vgHLiQm9zg6pTPWtG142g",
     ],
   },
-  formatDetection: { telephone: false },
+  formatDetection: { telephone: false, address: false, email: false },
   appleWebApp: { capable: true, title: "高速料金計算" },
 }
 
