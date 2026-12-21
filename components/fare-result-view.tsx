@@ -8,6 +8,7 @@ import { ChevronDown } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { track } from "@/lib/analytics"
+import { RouteMap } from "@/components/route-map"
 
 export type FareViewData = {
   fromName: string
@@ -133,6 +134,8 @@ export function FareResultView({ data }: { data: FareViewData }) {
           </tbody>
         </table>
       </section>
+
+      <RouteMap passed={data.passed} fromName={data.fromName} toName={data.toName} />
 
       {/* 合計・割り勘 */}
       <section aria-label="合計金額" className="overflow-hidden rounded-md border border-slate-200 bg-white">
