@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <div className="min-h-svh bg-[#f7f8fa]">
-      <SiteHeader showAppBanner={false} />
+      <SiteHeader showAppBanner={false} appStrip={false} />
       <main className="mx-auto max-w-5xl px-4 pb-12 pt-6">
         <Suspense
           fallback={

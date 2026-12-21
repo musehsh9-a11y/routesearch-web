@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function AboutPage() {
   return (
     <div className="min-h-svh bg-[#f7f8fa]">
-      <SiteHeader showAppBanner={false} />
+      <SiteHeader showAppBanner={false} appStrip={false} />
       <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 pb-12 pt-5 text-sm leading-relaxed text-slate-700">
         <h1 className="border-l-4 border-primary pl-2.5 text-xl font-bold text-[#0f2a52]">
           運営者情報・出典・免責事項

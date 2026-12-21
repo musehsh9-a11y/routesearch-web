@@ -101,7 +101,7 @@ export default function DevelopersPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <SiteHeader showAppBanner={false} />
+      <SiteHeader showAppBanner={false} appStrip={false} />
       <main className="mx-auto flex max-w-5xl flex-col gap-10 px-4 pb-14 pt-8 text-sm leading-relaxed text-slate-700">
         <section className="flex flex-col gap-3">
           <p className="w-fit rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">

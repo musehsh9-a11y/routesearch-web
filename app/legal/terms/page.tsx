@@ -241,7 +241,7 @@ const ARTICLES: { title: string; body: React.ReactNode }[] = [
 export default function TermsPage() {
   return (
     <div className="min-h-svh bg-[#f7f8fa]">
-      <SiteHeader showAppBanner={false} />
+      <SiteHeader showAppBanner={false} appStrip={false} />
       <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 pb-12 pt-5 text-sm leading-relaxed text-slate-700">
         <h1 className="border-l-4 border-primary pl-2.5 text-xl font-extrabold text-[#0f2a52]">
           高速料金API 利用規約

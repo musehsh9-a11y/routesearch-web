@@ -1,10 +1,18 @@
 import Link from "next/link"
 import { ChevronRight } from "lucide-react"
 
-export function SiteHeader({ showAppBanner = true }: { showAppBanner?: boolean }) {
+export function SiteHeader({
+  showAppBanner = true,
+  appStrip = true,
+}: {
+  showAppBanner?: boolean
+  /** 大きいアプリカードが無いページ用の最上部帯バナー */
+  appStrip?: boolean
+}) {
   return (
     <>
     <header className="sticky top-0 z-40 bg-white shadow-[0_1px_4px_rgba(15,42,82,0.12)]">
+      {!showAppBanner && appStrip && <AppStrip />}
       <div className="h-1 bg-[#0f2a52]" aria-hidden />
       <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-4">
         <Link href="/" className="flex min-w-0 items-center gap-2.5">
@@ -52,6 +60,29 @@ export function SiteHeader({ showAppBanner = true }: { showAppBanner?: boolean }
     </header>
     {showAppBanner && <AppBanner />}
     </>
+  )
+}
+
+export function AppStrip() {
+  return (
+    <section aria-label="アプリの紹介" className="border-b border-slate-200 bg-white">
+      <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-2">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/icon.png" alt="" width={36} height={36} className="size-9 shrink-0 rounded" />
+        <span className="min-w-0 flex-1 leading-tight">
+          <span className="block truncate text-sm font-bold text-slate-900">高速料金計算アプリ</span>
+          <span className="block truncate text-[11px] text-slate-500">ETC・通常・ガソリン代・割り勘をまとめて計算</span>
+        </span>
+        <a
+          href="https://apps.apple.com/jp/app/id6458345949"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="shrink-0 rounded-sm bg-[#0f2a52] px-3.5 py-2 text-sm font-bold text-white transition-opacity hover:opacity-85"
+        >
+          アプリを使う ›
+        </a>
+      </div>
+    </section>
   )
 }
 
