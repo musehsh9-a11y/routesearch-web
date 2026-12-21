@@ -46,13 +46,20 @@ export function RouteMap({
   const [failed, setFailed] = useState(false)
   const mapRef = useRef<HTMLDivElement>(null)
   const initialized = useRef(false)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const mapInstance = useRef<any>(null)
 
   if (passed.length < 2) return null
 
   async function toggle() {
     const next = !open
     setOpen(next)
-    if (!next || initialized.current) return
+    if (!next) return
+    if (initialized.current) {
+      // 再表示時はサイズを再計算しないと真っ白になる
+      requestAnimationFrame(() => mapInstance.current?.invalidateSize())
+      return
+    }
     initialized.current = true
     try {
       const [, nodesRes] = await Promise.all([
@@ -87,6 +94,7 @@ export function RouteMap({
       }
       const L = window.L
       const map = L.map(mapRef.current, { scrollWheelZoom: false })
+      mapInstance.current = map
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: "© OpenStreetMap contributors",
         maxZoom: 18,
@@ -126,14 +134,17 @@ export function RouteMap({
           className={`size-5 transition-transform ${open ? "rotate-180" : ""}`}
         />
       </button>
-      {open &&
-        (failed ? (
-          <p className="px-4 pb-4 text-sm text-slate-500">
-            地図を読み込めませんでした。
-          </p>
-        ) : (
-          <div ref={mapRef} className="h-[420px] w-full" />
-        ))}
+      {failed && open ? (
+        <p className="px-4 pb-4 text-sm text-slate-500">
+          地図を読み込めませんでした。
+        </p>
+      ) : (
+        <div
+          ref={mapRef}
+          className="h-[420px] w-full"
+          style={{ display: open ? "block" : "none" }}
+        />
+      )}
     </section>
   )
 }
