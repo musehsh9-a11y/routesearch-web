@@ -1,4 +1,4 @@
-name: Add www to apex redirect rule
+name: Add redirect rules (www to apex, trailing slash 308)
 on:
   workflow_dispatch:
 jobs:
@@ -20,31 +20,57 @@ jobs:
               except urllib.error.HTTPError as e:
                   try: return e.code, json.load(e)
                   except Exception: return e.code, {}
-          rule={
-            'description': 'www to apex 301 (run_worker_first narrowing)',
-            'expression': '(http.host eq "www.kosoku-ryokin.com")',
-            'action': 'redirect',
-            'action_parameters': {'from_value': {
-              'status_code': 301,
-              'target_url': {'expression': 'concat("https://kosoku-ryokin.com", http.request.uri.path)'},
-              'preserve_query_string': True,
-            }},
-          }
+          prefixes=['route','ic','city','guide','legal','about','privacy','developers','widget','result']
+          prefix_cond=' or '.join(
+              f'(http.request.uri.path eq "/{p}" or starts_with(http.request.uri.path, "/{p}/"))'
+              for p in prefixes)
+          rules=[
+            {
+              'description': 'www to apex 301 (run_worker_first narrowing)',
+              'expression': '(http.host eq "www.kosoku-ryokin.com")',
+              'action': 'redirect',
+              'action_parameters': {'from_value': {
+                'status_code': 301,
+                'target_url': {'expression': 'concat("https://kosoku-ryokin.com", http.request.uri.path)'},
+                'preserve_query_string': True,
+              }},
+            },
+            {
+              'description': 'trailing slash 308 for page paths',
+              'expression': (
+                '(http.host eq "kosoku-ryokin.com"'
+                ' and not ends_with(http.request.uri.path, "/")'
+                ' and not contains(http.request.uri.path, ".")'
+                f' and ({prefix_cond}))'
+              ),
+              'action': 'redirect',
+              'action_parameters': {'from_value': {
+                'status_code': 308,
+                'target_url': {'expression': 'concat("https://kosoku-ryokin.com", http.request.uri.path, "/")'},
+                'preserve_query_string': True,
+              }},
+            },
+          ]
           status, cur = api('GET', f'/zones/{zid}/rulesets/phases/http_request_dynamic_redirect/entrypoint')
           print('entrypoint GET', status, cur.get('success'), cur.get('errors'))
           if status == 200 and cur.get('success'):
               rs = cur['result']
               existing = rs.get('rules') or []
               print('existing rules:', [(r.get('description'), r.get('expression')) for r in existing])
-              if any(r.get('expression') == rule['expression'] for r in existing):
-                  print('rule already exists, nothing to do'); sys.exit(0)
-              status, r = api('POST', f"/zones/{zid}/rulesets/{rs['id']}/rules", rule)
-              print('add rule', status, r.get('success'), r.get('errors'))
-              sys.exit(0 if r.get('success') else 1)
+              existing_exprs = {r.get('expression') for r in existing}
+              ok = True
+              for rule in rules:
+                  if rule['expression'] in existing_exprs:
+                      print('rule already exists:', rule['description'])
+                      continue
+                  status, r = api('POST', f"/zones/{zid}/rulesets/{rs['id']}/rules", rule)
+                  print('add rule', rule['description'], status, r.get('success'), r.get('errors'))
+                  ok = ok and bool(r.get('success'))
+              sys.exit(0 if ok else 1)
           # entrypoint が無い場合は ruleset ごと作成
           status, r = api('POST', f'/zones/{zid}/rulesets', {
               'name': 'www to apex redirect', 'kind': 'zone',
-              'phase': 'http_request_dynamic_redirect', 'rules': [rule]})
+              'phase': 'http_request_dynamic_redirect', 'rules': rules})
           print('create ruleset', status, r.get('success'), r.get('errors'))
           sys.exit(0 if r.get('success') else 1)
           PY
