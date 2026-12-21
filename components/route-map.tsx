@@ -68,13 +68,21 @@ export function RouteMap({
       ])
       const nodes = (await nodesRes.json()) as NodeRow[]
       const byName = new Map<string, NodeRow[]>()
+      const byId = new Map<string, NodeRow>()
       for (const n of nodes) {
+        byId.set(n[0], n)
         const list = byName.get(n[1]) ?? []
         list.push(n)
         byName.set(n[1], list)
       }
       const pts: [number, number][] = []
-      for (const { name } of passed) {
+      for (const { node_id, name } of passed) {
+        const exact = node_id ? byId.get(node_id) : undefined
+        if (exact) {
+          const prev = pts[pts.length - 1]
+          if (!prev || exact[4] !== prev[0] || exact[5] !== prev[1]) pts.push([exact[4], exact[5]])
+          continue
+        }
         const cands = byName.get(name)
         if (!cands?.length) continue
         const prev = pts[pts.length - 1]
