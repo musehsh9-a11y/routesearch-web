@@ -102,6 +102,43 @@ const FARE_UNCONNECTED_NODES = [
   // （HIGASHI_FUJIGOKO-04）が担い、そちらは候補に残る。同名・同読みの
   // ため名前指定は双子側に解決される。
   { node_id: "CHUO_FUJIYOSHIDA-13", name: "富士吉田", yomi: "ふじよしだ" },
+  // 2026-12-21 .63全数走査で追加。出入り可なのに自ペア以外全無回答
+  // （料金未接続）の堺泉北道路4件・川平有料道路2件。山陰近畿11件等は
+  // 上のリストで除外済み、波野〜一の宮はローカル合成があるため候補に残す。
+  { node_id: "SAKAI_SENBOKU-01", name: "太平寺", yomi: "たいへいじ" },
+  { node_id: "SAKAI_SENBOKU-02", name: "平井", yomi: "ひらい" },
+  { node_id: "SAKAI_SENBOKU-03", name: "菱木", yomi: "ひしき" },
+  { node_id: "SAKAI_SENBOKU-05", name: "取石", yomi: "とりいし" },
+  { node_id: "KAWAHIRA-03", name: "女の都", yomi: "めのと" },
+  { node_id: "KAWAHIRA-04", name: "長与", yomi: "ながよ" },
+  // 同走査で候補（ic-nodes.json）に残っていた出入り不可（entry/exit=no）
+  // の24件。本線料金所15件と一般道出入りなしの接続点9件で、端点に
+  // 選ぶと必ず404になるため候補から外す。料金接続の問題ではないので、
+  // 出入り可に変わったら ic-nodes.json に戻してこのリストから消す。
+  { node_id: "BANETSU-04", name: "新鶴PA", yomi: "にいつる" },
+  { node_id: "HIGASHI_KANTO-06", name: "千葉西", yomi: "ちばにし" },
+  { node_id: "HOKURIKU-12", name: "小矢部東本線", yomi: "おやべひがしほんせん" },
+  { node_id: "SANRIKU-05", name: "鳴瀬奥松島本線", yomi: "なるせおくまつしまほんせん" },
+  { node_id: "SHIN_KUKO-11", name: "宮野木", yomi: "みやのぎ" },
+  { node_id: "TEN-KANTO08Y-04", name: "金沢自然公園", yomi: "かなざわしぜんこうえん" },
+  { node_id: "TEN-TOHOKU01-00", name: "浦和本線", yomi: "うらわほんせん" },
+  { node_id: "TOHOKU_CHUO-08", name: "米沢北本線", yomi: "よねざわきたほんせん" },
+  { node_id: "TWN-HIROSHIMA-03", name: "尾道本線", yomi: "おのみちほんせん" },
+  { node_id: "TWN-KANSAI-17", name: "佐用本線", yomi: "さようほんせん" },
+  { node_id: "TWN-KYUSHU_CHUO-00", name: "日奈久本線", yomi: "ひなぐほんせん" },
+  { node_id: "TWN-KYUSHU_MINAMI-00", name: "門川本線", yomi: "かどがわほんせん" },
+  { node_id: "TWN-KYUSHU_MINAMI-05", name: "鹿児島本線", yomi: "かごしまほんせん" },
+  { node_id: "TWN-KYUSHU_MINAMI-20", name: "清武南本線", yomi: "きよたけみなみほんせん" },
+  { node_id: "TWN-SHIKOKU-00", name: "徳島本線", yomi: "とくしまほんせん" },
+  { node_id: "TWN-YAMAGUCHI-21", name: "美祢東", yomi: "みねひがし" },
+  { node_id: "TWN-YAMAGUCHI-24", name: "宇部本線", yomi: "うべほんせん" },
+  { node_id: "NGN-001", name: "一宮IC", yomi: "いちのみや" },
+  { node_id: "NGN-018", name: "小牧IC", yomi: "こまき" },
+  { node_id: "FKF-026", name: "福岡西", yomi: "ふくおかにし" },
+  { node_id: "FKF-036", name: "福岡IC", yomi: "ふくおか" },
+  { node_id: "FKK-017", name: "若戸", yomi: "わかと" },
+  { node_id: "FKK-019", name: "門司IC", yomi: "もじ" },
+  { node_id: "STN-162", name: "狩場本線", yomi: "かりばほんせん" },
 ]
 
 // ハーバーハイウェイ明示加算。via に入口・出口ランプを2つ書く形を正と
@@ -329,8 +366,12 @@ async function loadIcNodes(url, env) {
 // - route_name は node-meta.json の路線名表で置換
 // - km=0 かつ fare_share>0 の行は距離不明として km=null（0kmと偽らない）
 // - distance_km は passed セグメント距離表で全区間引けた場合のみ補正値、
-//   引けない区間があれば null（過少な値を返さない）
-// - passed 座標は node-meta.json（全2649ノード中2400件に座標）で補完
+//   引けない区間があれば null（過少な値を返さない。直線距離で代用しない）
+//   表は public/segment-distances.json（data 2026-12-21.63 の全出現区間、
+//   segment_correction.mjs 系の生成。未知km行が1行だけなら総距離から
+//   逆算して埋める fillSingleUnknownRowKm は維持）
+// - breakdown 空の leg は passed ノードの路線名から route を組み立てる
+// - passed 座標は node-meta.json（全2683ノードに座標）で補完
 let nodeMetaCache = null
 async function loadNodeMeta(url, env) {
   if (nodeMetaCache) return nodeMetaCache
@@ -456,11 +497,35 @@ function fixBreakdown(rows, meta) {
   return (rows ?? []).map((row) => ({
     ...row,
     route_name:
-      row.route_name === row.route_id && meta.routeNames[row.route_id]
+      (row.route_name === row.route_id || !row.route_name) &&
+      meta.routeNames[row.route_id]
         ? meta.routeNames[row.route_id]
         : row.route_name,
     km: row.km === 0 && row.fare_share > 0 ? null : row.km,
   }))
+}
+
+// leg の路線名列。breakdown がある場合はその route_name 連結（従来どおり）。
+// breakdown 空（published 等、.63で回答の38%）は passed ノードの路線名
+// （node-restrictions.json の route → node-meta.json の路線名表）から
+// 組み立て、passed も無ければ from/to の route_name で埋める。
+// route が空文字になる表示異常（東京→御殿場等）を防ぐ。
+function legRouteNames(leg, meta, restrictions, fromNode, toNode) {
+  const names = []
+  const push = (name) => {
+    if (name && names[names.length - 1] !== name) names.push(name)
+  }
+  for (const seg of leg.breakdown ?? []) push(seg.route_name)
+  if (names.length > 0) return names
+  for (const entry of leg.passed ?? []) {
+    const route = restrictions?.[entry.node_id]?.[0]
+    push(route ? meta.routeNames[route] : entry.route_name)
+  }
+  if (names.length === 0) {
+    push(leg.from?.route_name ?? fromNode?.route_name)
+    push(leg.to?.route_name ?? toNode?.route_name)
+  }
+  return names
 }
 
 function hasUnknownKm(rows) {
@@ -763,11 +828,13 @@ async function friendlyFare(url, env) {
   const distanceKm = sum((l) => l.distance_km)
   const bases = [...new Set(legs.map((l) => l.applied?.basis).filter(Boolean))]
   const routeNames = []
-  for (const leg of legs) {
-    for (const seg of leg.breakdown ?? []) {
-      if (routeNames[routeNames.length - 1] !== seg.route_name) routeNames.push(seg.route_name)
+  legs.forEach((leg, i) => {
+    for (const name of legRouteNames(
+      leg, meta, restrictions, points[i].node, points[i + 1].node,
+    )) {
+      if (routeNames[routeNames.length - 1] !== name) routeNames.push(name)
     }
-  }
+  })
   const pointView = (p) => ({
     input: p.input,
     ic: { node_id: p.node.node_id, name: p.node.name, route_name: p.node.route_name },
@@ -1138,4 +1205,5 @@ export const __restrictionsTest = {
   hardViolation, applyRestrictions, ordSignRes,
   isNaminoPair, naminoLeg, isDotoForbiddenPair, NAMINO_PAIR,
   parseHarborVia, applyHarborSurcharge, matsueLeg, MATSUE_DANDAN,
+  legRouteNames, fixBreakdown, FARE_UNCONNECTED_NODES, CLOSED_NODES,
 }

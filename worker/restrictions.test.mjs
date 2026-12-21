@@ -114,3 +114,69 @@ test("松江だんだん道路: 内部区間は無料合成、津田のJCT方面
   assert.equal(forbidden2.forbidden, true)
   assert.equal(await matsueLeg(null, "SANIN-27", "TWN-OKAYAMA-05", "ordinary", "2026-12-21T10:00:00+09:00"), null)
 })
+
+const { legRouteNames, fixBreakdown, FARE_UNCONNECTED_NODES, CLOSED_NODES } =
+  __restrictionsTest
+
+test("breakdown空は passed ノードの路線名から route を組み立てる", () => {
+  const meta = { routeNames: { TOMEI: "東名高速道路", MEISHIN: "名神高速道路" } }
+  const restrictions = {
+    "TOMEI-01": ["TOMEI"], "TOMEI-02": ["TOMEI"], "TOMEI-08": ["TOMEI"],
+  }
+  const leg = {
+    breakdown: [],
+    passed: [{ node_id: "TOMEI-01" }, { node_id: "TOMEI-02" }, { node_id: "TOMEI-08" }],
+  }
+  assert.deepEqual(legRouteNames(leg, meta, restrictions, null, null), ["東名高速道路"])
+  // passed も無ければ from/to の route_name
+  const bare = { breakdown: [], passed: [], from: { route_name: "東名高速道路" }, to: { route_name: "名神高速道路" } }
+  assert.deepEqual(legRouteNames(bare, meta, restrictions, null, null),
+    ["東名高速道路", "名神高速道路"])
+  // breakdown がある場合は従来どおりその連結（passed は見ない）
+  const withBd = {
+    breakdown: [{ route_name: "東名高速道路" }, { route_name: "東名高速道路" }, { route_name: "名神高速道路" }],
+    passed: [{ node_id: "TOMEI-01" }],
+  }
+  assert.deepEqual(legRouteNames(withBd, meta, restrictions, null, null),
+    ["東名高速道路", "名神高速道路"])
+})
+
+test("fixBreakdown: km=0かつfare>0はnull、内部ID・空のroute_nameは路線名表で置換", () => {
+  const meta = { routeNames: { KINKI: "近畿自動車道" } }
+  const rows = fixBreakdown([
+    { route_id: "KINKI", route_name: "KINKI", km: 6.8, fare_share: 760 },
+    { route_id: "KINKI", route_name: "", km: 0, fare_share: 710 },
+    { route_id: "X", route_name: "無料区間", km: 0, fare_share: 0 },
+  ], meta)
+  assert.equal(rows[0].route_name, "近畿自動車道")
+  assert.equal(rows[0].km, 6.8)
+  assert.equal(rows[1].route_name, "近畿自動車道")
+  assert.equal(rows[1].km, null)
+  assert.equal(rows[2].km, 0)
+})
+
+test("除外リストのノードは ic-nodes.json 候補に居ない（.63全数走査分含む）", async () => {
+  const { readFileSync } = await import("node:fs")
+  const ic = JSON.parse(readFileSync(new URL("../public/ic-nodes.json", import.meta.url), "utf8"))
+  const icIds = new Set(ic.map((r) => r[0]))
+  for (const n of [...FARE_UNCONNECTED_NODES, ...CLOSED_NODES]) {
+    assert.equal(icIds.has(n.node_id), false, n.node_id)
+  }
+  for (const id of ["SAKAI_SENBOKU-01", "SAKAI_SENBOKU-05", "KAWAHIRA-03", "KAWAHIRA-04"]) {
+    assert.ok(FARE_UNCONNECTED_NODES.some((n) => n.node_id === id), id)
+  }
+  // 波野〜一の宮はローカル合成があるため候補に残る
+  assert.ok(icIds.has("NAKAKYUSHU-NAMINO") && icIds.has("NAKAKYUSHU-ICHINOMIYA"))
+})
+
+test("segment-distances.json は .63 全出現区間で KINKI-04→KINKI-08 を引ける", async () => {
+  const { readFileSync } = await import("node:fs")
+  const seg = JSON.parse(readFileSync(
+    new URL("../public/segment-distances.json", import.meta.url), "utf8"))
+  assert.equal(seg.dataVersion, "2026-12-21.63")
+  const idx = new Map(seg.nodes.map((id, i) => [id, i]))
+  const get = (a, b) => seg.adj[idx.get(a)]?.find(([j]) => j === idx.get(b))?.[1]
+  assert.equal(get("KINKI-04", "KINKI-08"), 68) // 6.8km（宝来→東大阪北の欠落区間）
+  assert.equal(get("DAINI_HANNA-05", "HSN-137"), 134)
+  assert.equal(get("KINKI-08", "HSN-072"), undefined) // 引けない区間は無いまま（null維持）
+})
