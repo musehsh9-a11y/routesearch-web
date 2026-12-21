@@ -11,8 +11,9 @@ export function SiteHeader({
 }) {
   return (
     <>
-    <header className={`${!showAppBanner && appStrip ? "" : "sticky top-0 z-40"} bg-white shadow-[0_1px_4px_rgba(15,42,82,0.12)]`}>
+    <header className="contents">
       {!showAppBanner && appStrip && <AppStrip />}
+      <div className={`${!showAppBanner && appStrip ? "" : "sticky top-0 z-40"} bg-white shadow-[0_1px_4px_rgba(15,42,82,0.12)]`}>
       <div className="h-1 bg-[#0f2a52]" aria-hidden />
       <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-4">
         <Link href="/" className="flex min-w-0 items-center gap-2.5">
@@ -56,6 +57,7 @@ export function SiteHeader({
             解説記事
           </Link>
         </nav>
+      </div>
       </div>
     </header>
     {showAppBanner && <AppBanner />}
