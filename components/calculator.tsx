@@ -532,6 +532,13 @@ export function FareResult({
   people: string
 }) {
   const router = useRouter()
+  const [addresses, setAddresses] = useState<Record<string, string>>({})
+  useEffect(() => {
+    fetch("/node-address.json")
+      .then((r) => r.json())
+      .then(setAddresses)
+      .catch(() => {})
+  }, [])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<FareResponse | null>(null)
@@ -684,10 +691,10 @@ export function FareResult({
       <FareResultView
         data={{
           fromName: from.placeName ?? from.node.name,
-          fromSub: from.placeName ? `最寄りIC：${from.node.name}` : undefined,
+          fromSub: from.placeName ? `最寄りIC：${from.node.name}` : addresses[from.node.node_id],
           viaName: via ? (via.placeName ?? via.node.name) : undefined,
           toName: to.placeName ?? to.node.name,
-          toSub: to.placeName ? `最寄りIC：${to.node.name}` : undefined,
+          toSub: to.placeName ? `最寄りIC：${to.node.name}` : addresses[to.node.node_id],
           vehicleLabel: VEHICLES.find((v) => v.value === vehicle)?.label ?? vehicle,
           distanceKm: result.distance_km,
           fares: result.fares,

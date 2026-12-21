@@ -7,6 +7,7 @@ import { SITE_URL } from "@/app/layout"
 import { Button } from "@/components/ui/button"
 import { SectionTitle, SiteFooter, SiteHeader } from "@/components/site-shell"
 import { FareResultView } from "@/components/fare-result-view"
+import nodeAddress from "@/public/node-address.json"
 import {
   cityName,
   cityPairSlugFor,
@@ -244,9 +245,9 @@ export default async function PairPage({
         <FareResultView
           data={{
             fromName: `${from.name}IC`,
-            fromSub: from.route_name,
+            fromSub: (nodeAddress as Record<string, string>)[from.node_id],
             toName: `${to.name}IC`,
-            toSub: to.route_name,
+            toSub: (nodeAddress as Record<string, string>)[to.node_id],
             vehicleLabel: "普通車",
             distanceKm: data.distance_km,
             fares: data.fares,
