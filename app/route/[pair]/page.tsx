@@ -227,7 +227,7 @@ export default async function PairPage({
           <h1 className="mt-3 border-l-4 border-primary pl-2.5 text-xl font-bold leading-snug text-[#0f2a52] sm:text-2xl">
             {cityPair
               ? `${from.name}ICから${to.name}ICの高速料金`
-              : `${cF}から${cT}の高速料金`}
+              : `${cF}から${cT}の高速料金（${from.name}IC→${to.name}IC）`}
           </h1>
           {cityPair && (
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
