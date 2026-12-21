@@ -591,14 +591,23 @@ async function resolvePoint(input, url, env) {
     if (lat < 20 || lat > 46 || lon < 122 || lon > 154) {
       return { error: apiError(400, "invalid_coordinates", "緯度経度が日本の範囲外です") }
     }
-    let best = null
-    let bestKm = Infinity
-    for (const n of nodes) {
-      if (n.lat == null || n.lon == null) continue
-      const km = haversineKm(lat, lon, n.lat, n.lon)
-      if (km < bestKm) { bestKm = km; best = n }
+    const ranked = nodes
+      .filter((n) => n.lat != null && n.lon != null)
+      .map((n) => ({ node: n, km: haversineKm(lat, lon, n.lat, n.lon) }))
+      .sort((a, b) => a.km - b.km)
+    const best = ranked[0]
+    // 最寄りが方向制限等で無回答の場合に備え、近傍候補も保持する
+    // （friendlyFare が代替ICを選ぶ。IC名直接指定では使わない）。
+    const candidates = ranked
+      .filter((c) => c.km <= best.km + 30)
+      .slice(0, 6)
+      .map((c) => ({ node: c.node, distanceKm: Math.round(c.km * 10) / 10 }))
+    return {
+      input: value,
+      node: best.node,
+      distanceKm: Math.round(best.km * 10) / 10,
+      candidates,
     }
-    return { input: value, node: best, distanceKm: Math.round(bestKm * 10) / 10 }
   }
   if (NODE_ID_RE.test(value)) {
     const unconnected = FARE_UNCONNECTED_NODES.find((n) => n.node_id === value)
@@ -742,6 +751,53 @@ async function friendlyFare(url, env) {
   }
 
   const restrictions = await loadRestrictions(url, env)
+  // 地名・座標指定で最寄りICが方向制限等で無回答になる場合は、
+  // 近くの使えるICの組み合わせから料金＋下道距離で一番良いものを選ぶ。
+  // IC名・node_id 直接指定（candidates なし）は対象外で、無回答のまま返す。
+  if (points.length === 2 && (points[0].candidates || points[1].candidates)) {
+    const fromCands = points[0].candidates ??
+      [{ node: points[0].node, distanceKm: points[0].distanceKm }]
+    const toCands = points[1].candidates ??
+      [{ node: points[1].node, distanceKm: points[1].distanceKm }]
+    const usable = async (f, t) => {
+      if (hardViolation(f.node.node_id, t.node.node_id, restrictions)) return null
+      if (isDotoForbiddenPair(f.node.node_id, t.node.node_id)) return null
+      const { status, data } = await callGatewayFare(
+        env,
+        GATEWAY_ALIAS[f.node.node_id] ?? f.node.node_id,
+        GATEWAY_ALIAS[t.node.node_id] ?? t.node.node_id,
+        vehicleClass, departure,
+      )
+      if (status !== 200 || !data) return null
+      if (applyRestrictions(data, f.node.node_id, t.node.node_id, restrictions)) {
+        return null
+      }
+      const fare = data.applied?.etc ?? data.fares?.etc ?? data.fares?.normal
+      if (fare == null) return null
+      // 下道距離は 30円/km 換算で料金に加算して比較する
+      return fare + 30 * (f.distanceKm + t.distanceKm)
+    }
+    const nearestScore = await usable(fromCands[0], toCands[0])
+    if (nearestScore === null) {
+      let bestCombo = null
+      let bestScore = Infinity
+      for (const f of fromCands) {
+        for (const t of toCands) {
+          if (f === fromCands[0] && t === toCands[0]) continue
+          if (f.node.node_id === t.node.node_id) continue
+          const score = await usable(f, t)
+          if (score !== null && score < bestScore) {
+            bestScore = score
+            bestCombo = [f, t]
+          }
+        }
+      }
+      if (bestCombo) {
+        points[0] = { ...points[0], node: bestCombo[0].node, distanceKm: bestCombo[0].distanceKm }
+        points[1] = { ...points[1], node: bestCombo[1].node, distanceKm: bestCombo[1].distanceKm }
+      }
+    }
+  }
   const legs = []
   for (let i = 0; i < points.length - 1; i++) {
     const fromId = points[i].node.node_id
