@@ -693,7 +693,7 @@ export function FareResult({
           fares: result.fares,
           appliedEtc: result.applied.etc,
           breakdown: result.breakdown,
-          passed: result.passed.map((x) => x.name),
+          passed: result.passed,
           timeLabel: `${departure.slice(11, 16)} → ${arrivalLabel ?? "—"}（${durationLabel}・概算）`,
           fuelEconomy,
           fuelPrice,

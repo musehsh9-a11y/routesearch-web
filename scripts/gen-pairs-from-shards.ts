@@ -133,8 +133,8 @@ for (const key of keys) {
   pairs[key] = {
     distance_km: ordinary.distance_km,
     fares,
-    breakdown: ordinary.breakdown.map((b) => ({ route_name: b.route_name, km: b.km })),
-    passed: ordinary.passed.map((p) => p.name),
+    breakdown: ordinary.breakdown.map((b) => ({ route_id: b.route_id, route_name: b.route_name, km: b.km, fare_share: b.fare_share })),
+    passed: ordinary.passed.map((p) => ({ node_id: p.node_id, name: p.name })),
     data_version: dataVersion,
   }
   const v: Record<string, unknown> = {}

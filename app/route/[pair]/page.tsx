@@ -288,7 +288,7 @@ export default async function PairPage({
             {reverse.fares.etc != null &&
               data.fares.etc != null &&
               reverse.fares.etc !== data.fares.etc &&
-              data.passed?.join(">") !== [...(reverse.passed ?? [])].reverse().join(">") &&
+              data.passed?.map((x) => x.name).join(">") !== [...(reverse.passed ?? [])].reverse().map((x) => x.name).join(">") &&
               "。往路と復路で経路が異なる場合があり、料金が違います。"}
           </p>
         )}

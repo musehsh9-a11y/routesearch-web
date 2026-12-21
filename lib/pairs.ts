@@ -18,13 +18,21 @@ export type PairFare = {
     midnight: number | null
     holiday: number | null
   }
-  breakdown?: { route_name: string; km: number }[]
-  passed?: string[]
+  breakdown?: { route_id?: string; route_name: string; km: number; fare_share?: number }[]
+  passed?: { node_id: string; name: string }[]
   data_version?: string
 } | null
 
 export const hubs = hubsData as Hub[]
-export const pairs = (pairsData as { pairs: Record<string, PairFare> }).pairs
+export const pairs = (pairsData as unknown as { pairs: Record<string, PairFare> }).pairs
+// 旧形式（passed が文字列配列）のデータも読めるよう正規化する
+for (const v of Object.values(pairs)) {
+  if (v?.passed) {
+    v.passed = (v.passed as unknown[]).map((x) =>
+      typeof x === "string" ? { node_id: "", name: x } : (x as { node_id: string; name: string }),
+    )
+  }
+}
 export const pairsFetchedAt = (pairsData as { fetchedAt?: string }).fetchedAt ?? null
 export const pairsFetchedDate = pairsFetchedAt
   ? new Date(pairsFetchedAt).toLocaleDateString("ja-JP", {

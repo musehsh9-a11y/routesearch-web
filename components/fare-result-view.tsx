@@ -26,8 +26,8 @@ export type FareViewData = {
   }
   /** 出発条件で適用されるETC料金（検索結果用）。静的ページではETC料金そのもの */
   appliedEtc: number | null
-  breakdown: { route_name: string; km: number | null }[]
-  passed: string[]
+  breakdown: { route_id?: string; route_name: string; km: number | null; fare_share?: number }[]
+  passed: { node_id?: string; name: string }[]
   /** 所要時間の表示（例: 01:41 → 03:20頃（約1時間39分・概算））。無ければ概算時間のみ */
   timeLabel?: string
   fuelEconomy?: string
@@ -39,6 +39,43 @@ const yen = (v: number | null | undefined) =>
   v == null ? "—" : `${v.toLocaleString("ja-JP")}円`
 const kmText = (v: number | null | undefined) =>
   v == null ? "—" : `${v.toFixed(1)} km`
+
+type Segment = {
+  route_name: string
+  km: number | null
+  fare: number | null
+  ics: string[]
+}
+
+/** 道路別内訳に通過ICを振り分ける。連続する同名道路はまとめる */
+function buildSegments(data: FareViewData): Segment[] {
+  const segs: Segment[] = []
+  const segRouteIds: (string | undefined)[] = []
+  for (const b of data.breakdown) {
+    const last = segs[segs.length - 1]
+    if (last && last.route_name === b.route_name) {
+      last.km = last.km != null && b.km != null ? last.km + b.km : last.km ?? b.km
+      last.fare =
+        last.fare != null && b.fare_share != null ? last.fare + b.fare_share : last.fare ?? b.fare_share ?? null
+    } else {
+      segs.push({ route_name: b.route_name, km: b.km, fare: b.fare_share ?? null, ics: [] })
+      segRouteIds.push(b.route_id)
+    }
+  }
+  let idx = 0
+  for (const p of data.passed) {
+    const prefix = p.node_id?.split("-")[0]
+    // 次以降の道路に一致したらそちらへ進む（SUPP等の接続点は現在の道路に残す）
+    for (let j = idx + 1; j < segs.length; j++) {
+      if (prefix && segRouteIds[j] === prefix) {
+        idx = j
+        break
+      }
+    }
+    segs[idx]?.ics.push(p.name)
+  }
+  return segs
+}
 
 export function FareResultView({ data }: { data: FareViewData }) {
   const [tab, setTab] = useState("etc")
@@ -224,30 +261,30 @@ export function FareResultView({ data }: { data: FareViewData }) {
               道路別の内訳・通過IC
               <ChevronDown className="size-4 text-slate-400 transition-transform group-open:rotate-180" />
             </summary>
-            <div className="overflow-x-auto border-t border-slate-200">
-              <table className="w-full border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs text-slate-500">
-                    <th scope="col" className="px-4 py-2 font-bold">道路名</th>
-                    <th scope="col" className="px-4 py-2 text-right font-bold">距離</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.breakdown.map((r, i) => (
-                    <tr key={`${r.route_name}-${i}`} className="border-b border-slate-100 last:border-b-0">
-                      <td className="px-4 py-2.5 font-medium text-slate-700">{r.route_name}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-slate-600">
-                        {r.km == null ? "—" : `${r.km.toFixed(1)} km`}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {data.passed.length > 0 && (
-                <p className="border-t border-slate-100 px-4 py-3 text-sm leading-relaxed text-slate-600">
-                  {data.passed.join(" → ")}
-                </p>
-              )}
+            <div className="border-t border-slate-200">
+              {buildSegments(data).map((seg, i) => (
+                <details key={`${seg.route_name}-${i}`} className="group/seg border-b border-slate-100 last:border-b-0">
+                  <summary className="flex cursor-pointer list-none items-baseline justify-between gap-3 px-4 py-3 text-sm [&::-webkit-details-marker]:hidden">
+                    <span className="font-medium text-slate-700">
+                      {seg.route_name}
+                      {seg.km != null && (
+                        <span className="ml-2 text-xs text-slate-500">{seg.km.toFixed(1)} km</span>
+                      )}
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1 tabular-nums text-slate-700">
+                      {seg.fare != null && <span className="font-bold">{yen(seg.fare)}</span>}
+                      <ChevronDown className="size-4 text-slate-400 transition-transform group-open/seg:rotate-180" />
+                    </span>
+                  </summary>
+                  {seg.ics.length > 0 && (
+                    <ul className="space-y-1 px-4 pb-3 pl-8 text-sm leading-relaxed text-slate-600">
+                      {seg.ics.map((name, j) => (
+                        <li key={`${name}-${j}`}>{name}</li>
+                      ))}
+                    </ul>
+                  )}
+                </details>
+              ))}
             </div>
           </details>
         </section>

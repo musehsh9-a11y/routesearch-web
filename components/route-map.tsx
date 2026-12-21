@@ -38,7 +38,7 @@ export function RouteMap({
   fromName,
   toName,
 }: {
-  passed: string[]
+  passed: { node_id?: string; name: string }[]
   fromName: string
   toName: string
 }) {
@@ -74,7 +74,7 @@ export function RouteMap({
         byName.set(n[1], list)
       }
       const pts: [number, number][] = []
-      for (const name of passed) {
+      for (const { name } of passed) {
         const cands = byName.get(name)
         if (!cands?.length) continue
         const prev = pts[pts.length - 1]
