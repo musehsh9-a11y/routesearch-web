@@ -166,6 +166,12 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
+              {/* ブログは別Worker配信のため通常のアンカーで遷移する */}
+              <a href="/blog/" className="hover:text-white hover:underline">
+                車旅・無料キャンプ場ブログ
+              </a>
+            </li>
+            <li>
               <Link href="/widget/" className="hover:text-white hover:underline">
                 料金計算ウィジェット（無料埋め込み）
               </Link>
