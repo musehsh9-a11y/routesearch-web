@@ -25,8 +25,8 @@ export async function generateMetadata({
     title: { absolute: title },
     description,
     alternates: { canonical: `/ic/${slug}/` },
-    openGraph: { title, description, url: `/ic/${slug}/`, type: "website" },
-    twitter: { card: "summary_large_image", title, description },
+    openGraph: { title, description, url: `/ic/${slug}/`, type: "website", images: ["/opengraph-image"] },
+    twitter: { card: "summary_large_image", title, description, images: ["/opengraph-image"] },
   }
 }
 

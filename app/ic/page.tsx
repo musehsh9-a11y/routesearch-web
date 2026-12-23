@@ -14,6 +14,7 @@ export const metadata: Metadata = {
       "全国の主要ICごとの高速料金一覧。ETC料金・通常料金・距離・所要時間を確認できます。",
     url: "/ic/",
     type: "website",
+    images: ["/opengraph-image"],
   },
 }
 

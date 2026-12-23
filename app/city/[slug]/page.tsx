@@ -47,8 +47,8 @@ export async function generateMetadata({
       title: { absolute: title },
       description,
       alternates: { canonical: `/city/${slug}/` },
-      openGraph: { title, description, url: `/city/${slug}/`, type: "website" },
-      twitter: { card: "summary_large_image", title, description },
+      openGraph: { title, description, url: `/city/${slug}/`, type: "website", images: ["/opengraph-image"] },
+      twitter: { card: "summary_large_image", title, description, images: ["/opengraph-image"] },
     }
   }
   const city = cityBySlug.get(slug)
@@ -59,8 +59,8 @@ export async function generateMetadata({
     title: { absolute: title },
     description,
     alternates: { canonical: `/city/${slug}/` },
-    openGraph: { title, description, url: `/city/${slug}/`, type: "website" },
-    twitter: { card: "summary_large_image", title, description },
+    openGraph: { title, description, url: `/city/${slug}/`, type: "website", images: ["/opengraph-image"] },
+    twitter: { card: "summary_large_image", title, description, images: ["/opengraph-image"] },
   }
 }
 

@@ -40,13 +40,13 @@ export function SiteHeader({
         >
           <Link
             href="/"
-            className="rounded-md px-3 py-2 transition-colors hover:bg-slate-100 hover:text-primary"
+            className="rounded-md px-2 py-2 transition-colors hover:bg-slate-100 hover:text-primary sm:px-3"
           >
             料金検索
           </Link>
           <Link
             href="/ic/"
-            className="rounded-md px-3 py-2 transition-colors hover:bg-slate-100 hover:text-primary"
+            className="rounded-md px-2 py-2 transition-colors hover:bg-slate-100 hover:text-primary sm:px-3"
           >
             IC一覧
           </Link>
@@ -56,6 +56,13 @@ export function SiteHeader({
           >
             解説記事
           </Link>
+          {/* ブログは別Worker配信のため通常のアンカーで遷移する */}
+          <a
+            href="/blog/"
+            className="rounded-md px-2 py-2 transition-colors hover:bg-slate-100 hover:text-primary sm:px-3"
+          >
+            ブログ
+          </a>
         </nav>
       </div>
       </div>

@@ -64,8 +64,8 @@ export async function generateMetadata({
     title: { absolute: title },
     description,
     alternates: { canonical: `/route/${pair}/` },
-    openGraph: { title, description, url: `/route/${pair}/`, type: "website" },
-    twitter: { card: "summary_large_image", title, description },
+    openGraph: { title, description, url: `/route/${pair}/`, type: "website", images: ["/opengraph-image"] },
+    twitter: { card: "summary_large_image", title, description, images: ["/opengraph-image"] },
   }
 }
 
@@ -278,7 +278,11 @@ export default async function PairPage({
           <p className="text-sm text-slate-600">
             逆方向：
             <Link
-              href={routeHref(to, from)}
+              href={
+                reverse.fares.etc != null
+                  ? `/route/${pairSlug(to.slug, from.slug)}/`
+                  : routeHref(to, from)
+              }
               prefetch={false}
               className="font-bold text-primary hover:underline"
             >
