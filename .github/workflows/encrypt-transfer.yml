@@ -1,0 +1,22 @@
+name: Encrypt secrets for blog repo transfer
+on:
+  workflow_dispatch:
+jobs:
+  encrypt:
+    runs-on: ubuntu-latest
+    env:
+      SRC_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      SRC_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      DEST_PUBLIC_KEY: "Z72q9kCK7PQiJ9Cf+DQj60jK5420R4gmcCgJqW/qtUY="
+    steps:
+      - run: pip install --quiet PyNaCl
+      - run: |
+          python3 - <<'PY'
+          import base64, os
+          from nacl import public
+          key = public.PublicKey(base64.b64decode(os.environ["DEST_PUBLIC_KEY"]))
+          box = public.SealedBox(key)
+          for name in ["SRC_TOKEN", "SRC_ACCOUNT"]:
+              ct = box.encrypt(os.environ[name].encode())
+              print(f"ENCRYPTED_{name}={base64.b64encode(ct).decode()}")
+          PY
