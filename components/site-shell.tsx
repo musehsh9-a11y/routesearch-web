@@ -50,12 +50,6 @@ export function SiteHeader({
           >
             IC一覧
           </Link>
-          <Link
-            href="/guide/"
-            className="hidden rounded-md px-3 py-2 transition-colors hover:bg-slate-100 hover:text-primary sm:block"
-          >
-            解説記事
-          </Link>
           {/* ブログは別Worker配信のため通常のアンカーで遷移する */}
           <a
             href="/blog/"
