@@ -1,0 +1,25 @@
+name: Deploy blog (kosoku-ryokin-blog)
+# ブログは別リポジトリ・別Worker。Cloudflareトークンがこのリポジトリの
+# Secretsにしか無いため、ここからブログリポジトリをチェックアウトして
+# デプロイする。本体（routesearch-web）のビルドは走らない。
+on:
+  workflow_dispatch:
+jobs:
+  deploy-blog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: musehsh9-a11y/kosoku-ryokin-blog
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node build.mjs
+      - name: Deploy blog with Wrangler
+        uses: cloudflare/wrangler-action@v3
+        with:
+          wranglerVersion: "4"
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
