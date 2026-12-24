@@ -48,9 +48,11 @@ export async function generateMetadata({
   const { from, to } = parsed
   const data = pairs[pairKey(from.slug, to.slug)]
   const cityPair = cityPairSlugFor(from, to)
+  // タイトルに金額を入れない（検索結果で答えが完結するゼロクリック回避。
+  // ドラぷら・kosoku.jp・NAVITIMEも金額なし。金額はdescriptionと本文に残す）
   const title = cityPair
-    ? `${from.name}ICから${to.name}ICの高速料金は${yen(data?.fares.etc)}（ETC・普通車）`
-    : `${cityName(from)}から${cityName(to)}の高速料金は${yen(data?.fares.etc)}（ETC・普通車）｜${from.name}IC→${to.name}IC`
+    ? `${from.name}ICから${to.name}ICの高速料金・ルート｜ETC・割引・ガソリン代込み`
+    : `${cityName(from)}から${cityName(to)}の高速料金・ルート｜ETC・割引・ガソリン代込み（${from.name}IC→${to.name}IC）`
   const km =
     data?.distance_km != null ? `距離${Math.round(data.distance_km)}km、` : ""
   const discountText = [
