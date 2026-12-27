@@ -104,12 +104,17 @@ export function TrafficApp() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const mapInstance = useRef<any>(null)
   const mapDataRef = useRef<MapData | null>(null)
+  const dataRef = useRef<TrafficData | null>(null)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const networkLayerRef = useRef<any>(null)
 
   const load = async () => {
     try {
       const r = await fetch(API_URL)
       if (!r.ok) throw new Error(String(r.status))
-      setData(await r.json())
+      const json = await r.json()
+      dataRef.current = json
+      setData(json)
       setError(false)
     } catch {
       setError(true)
@@ -145,15 +150,26 @@ export function TrafficApp() {
           attribution: "© OpenStreetMap contributors",
           maxZoom: 18,
         }).addTo(map)
-        // 通常路線（IC座標間の直線）
+        // 通常路線（IC座標間の直線）。拡大時は直線が道路を無視して市街地を
+        // 横切って見えるため、ズーム9以上では消して背景タイルの道路表示に任せる。
         const lines = md.network.features[0].geometry.coordinates.map(
           (seg: [number, number][]) => seg.map(([lon, lat]) => [lat, lon])
         )
-        L.polyline(lines, { color: "#2e9e4f", weight: 2, opacity: 0.9 }).addTo(map)
+        networkLayerRef.current = L.polyline(lines, {
+          color: "#2e9e4f",
+          weight: 2,
+          opacity: 0.9,
+        }).addTo(map)
         mapInstance.current = map
+        refreshNetworkVisibility()
         refreshDynamicLayers()
         refreshLabels()
-        map.on("zoomend moveend", refreshLabels)
+        map.on("zoomend", () => {
+          refreshNetworkVisibility()
+          refreshDynamicLayers()
+          refreshLabels()
+        })
+        map.on("moveend", refreshLabels)
       } catch {
         setError(true)
       }
@@ -164,15 +180,37 @@ export function TrafficApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // 通常路線の緑線は全国〜地方表示（ズーム8以下）だけ出す
+  function refreshNetworkVisibility() {
+    const map = mapInstance.current
+    const layer = networkLayerRef.current
+    if (!map || !layer) return
+    const zoom = map.getZoom()
+    if (zoom >= 9) {
+      if (map.hasLayer(layer)) map.removeLayer(layer)
+    } else {
+      if (!map.hasLayer(layer)) layer.addTo(map)
+      layer.setStyle(
+        zoom >= 8
+          ? { weight: 1.5, opacity: 0.55 }
+          : { weight: 2, opacity: 0.9 }
+      )
+    }
+  }
+
   // 通行止め・渋滞レイヤーを最新データで描き直す
   function refreshDynamicLayers() {
     const L = window.L
     const map = mapInstance.current
+    const data = dataRef.current
     if (!L || !map || !data) return
+    // 拡大時（ズーム11以上）は直線が道路から外れて見えるため線を消し、
+    // アイコン・マーカーのみで位置を示す
+    const showLines = map.getZoom() < 11
     if (map._trafficLayer) map.removeLayer(map._trafficLayer)
     const group = L.layerGroup()
     for (const j of data.jams) {
-      if (j.from_point && j.to_point) {
+      if (j.from_point && j.to_point && showLines) {
         L.polyline(
           [
             [j.from_point.lat, j.from_point.lon],
@@ -180,6 +218,19 @@ export function TrafficApp() {
           ],
           { color: "#f97316", weight: 6, opacity: 0.95 }
         )
+          .bindPopup(
+            `<b>${normRoad(j.road)} 渋滞</b><br>${normIc(j.head_point_name || j.to_ic)}付近 ${j.distance_km ?? ""}km`
+          )
+          .addTo(group)
+      } else if (j.to_point || j.from_point) {
+        const p = (j.to_point || j.from_point) as Point & object
+        L.circleMarker([p.lat, p.lon], {
+          radius: 7,
+          color: "#fff",
+          weight: 2,
+          fillColor: "#f97316",
+          fillOpacity: 1,
+        })
           .bindPopup(
             `<b>${normRoad(j.road)} 渋滞</b><br>${normIc(j.head_point_name || j.to_ic)}付近 ${j.distance_km ?? ""}km`
           )
@@ -195,7 +246,7 @@ export function TrafficApp() {
         // ランプ閉鎖（IC入口・出口）は from_ic がなく端点がランプ形状に沿わない
         // ため、線は描かずアイコンのみにする。本線通行止めだけ線を描く。
         const isRamp = !c.from_ic
-        if (!isRamp) {
+        if (!isRamp && showLines) {
           L.polyline(
             pts.map((p) => [p.lat, p.lon]),
             { color: "#dc2626", weight: 6, opacity: 0.95 }
@@ -242,7 +293,8 @@ export function TrafficApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data])
 
-  // IC・SA/PAマーカーとラベル（ズームで出し分け、表示範囲内のみ）
+  // IC・SA/PAマーカーとラベル（ズームで出し分け、表示範囲内のみ。
+  // ラベルは画面上の矩形が重なるものを間引いて読める状態を保つ）
   function refreshLabels() {
     const L = window.L
     const map = mapInstance.current
@@ -250,12 +302,28 @@ export function TrafficApp() {
     if (!L || !map || !md) return
     if (map._labelLayer) map.removeLayer(map._labelLayer)
     const zoom = map.getZoom()
-    if (zoom < 8) return
+    if (zoom < 9) return
     const b = map.getBounds()
     const group = L.layerGroup()
+    const placed: { x1: number; y1: number; x2: number; y2: number }[] = []
+    const tryPlaceLabel = (lat: number, lon: number, name: string) => {
+      const pt = map.latLngToContainerPoint([lat, lon])
+      const w = name.length * 11 + 12
+      const box = { x1: pt.x - w / 2, y1: pt.y - 30, x2: pt.x + w / 2, y2: pt.y - 12 }
+      if (placed.some((q) => box.x1 < q.x2 && box.x2 > q.x1 && box.y1 < q.y2 && box.y2 > q.y1))
+        return false
+      placed.push(box)
+      return true
+    }
+    const labelIcon = (name: string, color: string) =>
+      L.divIcon({
+        className: "",
+        html: `<div style="display:inline-block;background:#fff;border:1px solid ${color};color:${color};border-radius:4px;padding:0 4px;font-size:11px;font-weight:700;white-space:nowrap;transform:translate(-50%,-160%)">${name}</div>`,
+        iconSize: [0, 0],
+      })
     let count = 0
     for (const [lon, lat, name] of md.nodes) {
-      if (count >= 400) break
+      if (count >= 250) break
       if (lon < b.getWest() || lon > b.getEast() || lat < b.getSouth() || lat > b.getNorth())
         continue
       count++
@@ -266,42 +334,29 @@ export function TrafficApp() {
         fillColor: "#2e9e4f",
         fillOpacity: 1,
       }).addTo(group)
-      if (zoom >= 9) {
-        L.marker([lat, lon], {
-          interactive: false,
-          icon: L.divIcon({
-            className: "",
-            html: `<div style="display:inline-block;background:#fff;border:1px solid #2e9e4f;color:#166534;border-radius:4px;padding:0 4px;font-size:11px;font-weight:700;white-space:nowrap;transform:translate(-50%,-160%)">${name}</div>`,
-            iconSize: [0, 0],
-          }),
-        }).addTo(group)
+      if (zoom >= 10 && tryPlaceLabel(lat, lon, name)) {
+        L.marker([lat, lon], { interactive: false, icon: labelIcon(name, "#166534") }).addTo(group)
       }
     }
-    if (zoom >= 9) {
+    if (zoom >= 10) {
       let sapaCount = 0
       for (const [lon, lat, name, type] of md.sapa) {
-        if (sapaCount >= 200) break
+        if (sapaCount >= 120) break
         if (lon < b.getWest() || lon > b.getEast() || lat < b.getSouth() || lat > b.getNorth())
           continue
         sapaCount++
+        const color = type === "SA" ? "#166534" : "#7c3aed"
         L.circleMarker([lat, lon], {
           radius: 6,
           color: "#fff",
           weight: 2,
-          fillColor: type === "SA" ? "#166534" : "#7c3aed",
+          fillColor: color,
           fillOpacity: 1,
         })
           .bindPopup(`<b>${name}</b>`)
           .addTo(group)
-        if (zoom >= 10) {
-          L.marker([lat, lon], {
-            interactive: false,
-            icon: L.divIcon({
-              className: "",
-              html: `<div style="display:inline-block;background:#fff;border:1px solid ${type === "SA" ? "#166534" : "#7c3aed"};color:${type === "SA" ? "#166534" : "#7c3aed"};border-radius:4px;padding:0 4px;font-size:11px;font-weight:700;white-space:nowrap;transform:translate(-50%,-160%)">${name}</div>`,
-              iconSize: [0, 0],
-            }),
-          }).addTo(group)
+        if (zoom >= 11 && tryPlaceLabel(lat, lon, name)) {
+          L.marker([lat, lon], { interactive: false, icon: labelIcon(name, color) }).addTo(group)
         }
       }
     }
@@ -511,7 +566,7 @@ export function TrafficApp() {
       </Card>
 
       <p className="text-xs leading-relaxed text-slate-500">
-        緑の通常路線・赤の通行止め区間・橙の渋滞区間ともIC座標を結んだ直線で、実際の道路形状には沿っていません。
+        緑の通常路線は全国〜地方表示のみで、拡大時は背景地図の道路表示に切り替わります。赤の通行止め区間・橙の渋滞区間はIC座標を結んだ直線のため、拡大時（ズーム11以上）は線を消してアイコン・マーカーのみで位置を示します。
         通行止め・渋滞・規制の情報はNEXCO各社の公式交通情報（ドラとら／アイハイウェイ）をもとに5分ごとに更新しています（取得：
         {checkedAt || "—"}）。情報は目安です。実際の規制状況は各道路事業者の公式サイトでご確認ください。
         IC座標：RouteSearchノードデータ。SA・PA座標：OpenStreetMapとの名称照合（909件表示）。
