@@ -979,17 +979,21 @@ export function TrafficApp() {
           radius: 3,
           color: "#fff",
           weight: 1,
-          fillColor: "#9ca3af",
+          fillColor: zoom >= 12 ? "#2e9e4f" : "#9ca3af",
           fillOpacity: 0.9,
         }).addTo(group)
         if (zoom >= 11 && tryPlaceLabel(lat, lon, name)) {
+          // 拡大時はICもはっきり表示（配置はSA・PA優先のまま）
           L.marker([lat, lon], {
             interactive: false,
-            icon: L.divIcon({
-              className: "",
-              html: `<div style="display:inline-block;color:#6b7280;font-size:10px;font-weight:600;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff;transform:translate(-50%,-170%)">${escapeHtml(name)}</div>`,
-              iconSize: [0, 0],
-            }),
+            icon:
+              zoom >= 12
+                ? labelIcon(name, "#166534")
+                : L.divIcon({
+                    className: "",
+                    html: `<div style="display:inline-block;color:#6b7280;font-size:10px;font-weight:600;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff;transform:translate(-50%,-170%)">${escapeHtml(name)}</div>`,
+                    iconSize: [0, 0],
+                  }),
           }).addTo(group)
         }
       }
