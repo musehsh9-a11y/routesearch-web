@@ -192,14 +192,19 @@ export function TrafficApp() {
         lat: number
       }[]
       if (pts.length === 2) {
-        L.polyline(
-          pts.map((p) => [p.lat, p.lon]),
-          { color: "#dc2626", weight: 6, opacity: 0.95 }
-        )
-          .bindPopup(
-            `<b>${normRoad(c.road)} 通行止め</b><br>${sectionText(c)}<br>事象：${c.reason || ""}`
+        // ランプ閉鎖（IC入口・出口）は from_ic がなく端点がランプ形状に沿わない
+        // ため、線は描かずアイコンのみにする。本線通行止めだけ線を描く。
+        const isRamp = !c.from_ic
+        if (!isRamp) {
+          L.polyline(
+            pts.map((p) => [p.lat, p.lon]),
+            { color: "#dc2626", weight: 6, opacity: 0.95 }
           )
-          .addTo(group)
+            .bindPopup(
+              `<b>${normRoad(c.road)} 通行止め</b><br>${sectionText(c)}<br>事象：${c.reason || ""}`
+            )
+            .addTo(group)
+        }
         const mid: [number, number] = [
           (pts[0].lat + pts[1].lat) / 2,
           (pts[0].lon + pts[1].lon) / 2,
@@ -211,7 +216,11 @@ export function TrafficApp() {
             iconSize: [20, 20],
             iconAnchor: [10, 10],
           }),
-        }).addTo(group)
+        })
+          .bindPopup(
+            `<b>${normRoad(c.road)} 通行止め</b><br>${sectionText(c)}<br>事象：${c.reason || ""}`
+          )
+          .addTo(group)
       } else if (pts.length === 1) {
         L.circleMarker([pts[0].lat, pts[0].lon], {
           radius: 7,
