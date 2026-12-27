@@ -7,7 +7,7 @@
 // 路線・IC・SA/PAの静的データ: /traffic-map-data.json（RouteSearchノード＋OSM照合）。
 
 import { useEffect, useRef, useState } from "react"
-import { AlertTriangle, MapPin, RefreshCw } from "lucide-react"
+import { AlertTriangle, LocateFixed, MapPin, RefreshCw } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -107,6 +107,11 @@ export function TrafficApp() {
   const dataRef = useRef<TrafficData | null>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const networkLayerRef = useRef<any>(null)
+  // 現在地（ブラウザ内だけで使い、サーバーへ送らない・保存しない）
+  const currentPosRef = useRef<{ lat: number; lon: number } | null>(null)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const currentPosLayerRef = useRef<any>(null)
+  const userMovedRef = useRef(false)
 
   const load = async () => {
     try {
@@ -128,6 +133,58 @@ export function TrafficApp() {
     const t = setInterval(load, 5 * 60 * 1000)
     return () => clearInterval(t)
   }, [])
+
+  // 現在地を取得して周辺にズームする。許可されない・取れない場合は何もしない
+  // （全国表示のまま）。位置情報はブラウザ内だけで使い、送信・保存しない。
+  function locateCurrentPosition(force: boolean) {
+    if (!("geolocation" in navigator)) return
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude
+        const lon = pos.coords.longitude
+        currentPosRef.current = { lat, lon }
+        const L = window.L
+        const map = mapInstance.current
+        if (!L || !map) return
+        if (currentPosLayerRef.current) map.removeLayer(currentPosLayerRef.current)
+        const group = L.layerGroup()
+        if (pos.coords.accuracy > 0) {
+          L.circle([lat, lon], {
+            radius: pos.coords.accuracy,
+            color: "#2563eb",
+            weight: 1,
+            opacity: 0.5,
+            fillColor: "#2563eb",
+            fillOpacity: 0.12,
+          }).addTo(group)
+        }
+        L.marker([lat, lon], {
+          icon: L.divIcon({
+            className: "",
+            html: '<div style="width:16px;height:16px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45)"></div>',
+            iconSize: [16, 16],
+            iconAnchor: [8, 8],
+          }),
+        })
+          .bindPopup("<b>現在地</b>")
+          .addTo(group)
+        group.addTo(map)
+        currentPosLayerRef.current = group
+        // 初回はユーザーが既に地図を動かしていたら勝手に飛ばない。
+        // ズーム11でIC・SA・PAラベルが見える。
+        if (force || !userMovedRef.current) {
+          map.setView([lat, lon], 11, { animate: false })
+          refreshNetworkVisibility()
+          refreshDynamicLayers()
+          refreshLabels()
+        }
+      },
+      () => {
+        // 許可されなかった・取得できなかった場合は全国表示のまま
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+    )
+  }
 
   // 地図初期化（静的データ取得後）
   useEffect(() => {
@@ -170,6 +227,11 @@ export function TrafficApp() {
           refreshLabels()
         })
         map.on("moveend", refreshLabels)
+        map.on("dragstart", () => {
+          userMovedRef.current = true
+        })
+        // 開いた時に現在地を取得して周辺にズーム（取れなければ全国表示のまま）
+        locateCurrentPosition(false)
       } catch {
         setError(true)
       }
@@ -427,20 +489,29 @@ export function TrafficApp() {
               PA
             </span>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            className="ml-auto"
-            onClick={() => {
-              mapInstance.current?.fitBounds([
-                [30.8, 129.0],
-                [45.6, 146.2],
-              ])
-            }}
-          >
-            <MapPin className="size-4" />
-            全国表示
-          </Button>
+          <div className="ml-auto flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => locateCurrentPosition(true)}
+            >
+              <LocateFixed className="size-4" />
+              現在地
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                mapInstance.current?.fitBounds([
+                  [30.8, 129.0],
+                  [45.6, 146.2],
+                ])
+              }}
+            >
+              <MapPin className="size-4" />
+              全国表示
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="p-0">
           <div ref={mapRef} className="h-[62vh] min-h-[420px] w-full" />
@@ -569,6 +640,7 @@ export function TrafficApp() {
         緑の通常路線は全国〜地方表示のみで、拡大時は背景地図の道路表示に切り替わります。赤の通行止め区間・橙の渋滞区間はIC座標を結んだ直線のため、拡大時（ズーム11以上）は線を消してアイコン・マーカーのみで位置を示します。
         通行止め・渋滞・規制の情報はNEXCO各社の公式交通情報（ドラとら／アイハイウェイ）をもとに5分ごとに更新しています（取得：
         {checkedAt || "—"}）。情報は目安です。実際の規制状況は各道路事業者の公式サイトでご確認ください。
+        現在地はブラウザ内だけで使い、サーバーへ送信・保存しません。
         IC座標：RouteSearchノードデータ。SA・PA座標：OpenStreetMapとの名称照合（909件表示）。
         背景地図：© OpenStreetMap contributors。
       </p>
