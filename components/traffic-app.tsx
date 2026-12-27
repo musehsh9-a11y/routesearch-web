@@ -901,6 +901,9 @@ export function TrafficApp() {
           if (!inBounds(lon, lat)) continue
           sapaCount++
           const color = type === "SA" ? "#166534" : "#7c3aed"
+          L.circleMarker([lat, lon], { radius: 16, opacity: 0, fillOpacity: 0 })
+            .bindPopup(sapaPopup(name, detail), { autoPan: false })
+            .addTo(group)
           L.circleMarker([lat, lon], {
             radius: 6,
             color: "#fff",
@@ -908,10 +911,12 @@ export function TrafficApp() {
             fillColor: color,
             fillOpacity: 1,
           })
-            .bindPopup(sapaPopup(name, detail))
+            .bindPopup(sapaPopup(name, detail), { autoPan: false })
             .addTo(group)
           if (zoom >= 11 && tryPlaceLabel(lat, lon, name)) {
-            L.marker([lat, lon], { interactive: false, icon: labelIcon(name, color) }).addTo(group)
+            L.marker([lat, lon], { icon: labelIcon(name, color) })
+              .bindPopup(sapaPopup(name, detail), { autoPan: false })
+              .addTo(group)
           }
         }
       }
@@ -935,6 +940,9 @@ export function TrafficApp() {
       sapaCount++
       const hit = matches(detail)
       const color = type === "SA" ? "#166534" : "#7c3aed"
+      L.circleMarker([lat, lon], { radius: 16, opacity: 0, fillOpacity: 0 })
+        .bindPopup(sapaPopup(name, detail), { autoPan: false })
+        .addTo(group)
       L.circleMarker([lat, lon], {
         radius: 6,
         color: "#fff",
@@ -943,14 +951,15 @@ export function TrafficApp() {
         fillOpacity: hit ? 1 : 0.15,
         opacity: hit ? 1 : 0.3,
       })
-        .bindPopup(sapaPopup(name, detail))
+        .bindPopup(sapaPopup(name, detail), { autoPan: false })
         .addTo(group)
       // 引いたズームでは点中心、寄せたらラベル。非該当は薄く出す
       if (zoom >= 9 && tryPlaceLabel(lat, lon, name)) {
         L.marker([lat, lon], {
-          interactive: false,
           icon: labelIcon(name, color, hit ? 1 : 0.35),
-        }).addTo(group)
+        })
+          .bindPopup(sapaPopup(name, detail), { autoPan: false })
+          .addTo(group)
       }
     }
     // ICは目印として小さく薄く。ラベルは寄せた時だけ、SA・PAと重なれば消える
