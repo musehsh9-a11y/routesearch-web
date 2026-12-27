@@ -112,15 +112,35 @@ export default async function SapaPage({
                   {prev && (
                     <span className="absolute left-[4%] top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white" />
                   )}
-                  <span className="absolute left-1/2 top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-yellow-400" />
+                  <span
+                    className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-yellow-400"
+                    style={{
+                      left: prev && next ? "50%" : prev ? "96%" : "4%",
+                    }}
+                  />
                   {next && (
                     <span className="absolute left-[96%] top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white" />
                   )}
                 </div>
-                <div className="flex justify-between gap-2 text-[11px] opacity-90">
-                  <span className="min-w-0 truncate">{prev?.name ?? ""}</span>
-                  <span className="shrink-0 font-bold">{s.name}</span>
-                  <span className="min-w-0 truncate text-right">{next?.name ?? ""}</span>
+                <div className="relative mx-1 h-4 text-[11px] opacity-90">
+                  {prev && (
+                    <span className="absolute left-[4%] max-w-[38%] -translate-x-1/2 truncate">
+                      {prev.name}
+                    </span>
+                  )}
+                  <span
+                    className="absolute max-w-[38%] -translate-x-1/2 truncate font-bold"
+                    style={{
+                      left: prev && next ? "50%" : prev ? "96%" : "4%",
+                    }}
+                  >
+                    {s.name}
+                  </span>
+                  {next && (
+                    <span className="absolute left-[96%] max-w-[38%] -translate-x-1/2 truncate">
+                      {next.name}
+                    </span>
+                  )}
                 </div>
               </>
             )}
