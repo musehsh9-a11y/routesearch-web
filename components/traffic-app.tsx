@@ -370,7 +370,8 @@ export function TrafficApp() {
     ;(async () => {
       try {
         const [md] = await Promise.all([
-          fetch("/traffic-map-data.json").then((r) => r.json()),
+          // データ形式を変えたらvを上げる（旧JSONキャッシュで設備が空になる事故防止）
+          fetch("/traffic-map-data.json?v=20261228").then((r) => r.json()),
           loadLeaflet(),
         ])
         if (cancelled || !mapRef.current || mapInstance.current) return
