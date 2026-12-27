@@ -1,6 +1,8 @@
 import Link from "next/link"
 import { ChevronRight } from "lucide-react"
 
+import { SiteMenu } from "@/components/site-menu"
+
 export function SiteHeader({
   showAppBanner = true,
   appStrip = true,
@@ -16,6 +18,7 @@ export function SiteHeader({
       <div className="bg-white shadow-[0_1px_4px_rgba(15,42,82,0.12)]">
       <div className="h-1 bg-[#0f2a52]" aria-hidden />
       <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-4">
+        <SiteMenu />
         <Link href="/" className="flex min-w-0 items-center gap-2.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -34,30 +37,6 @@ export function SiteHeader({
             </span>
           </span>
         </Link>
-        <nav
-          aria-label="メインメニュー"
-          className="ml-auto flex shrink-0 items-center text-sm font-bold text-slate-700"
-        >
-          <Link
-            href="/"
-            className="rounded-md px-2 py-2 transition-colors hover:bg-slate-100 hover:text-primary sm:px-3"
-          >
-            料金検索
-          </Link>
-          <Link
-            href="/ic/"
-            className="rounded-md px-2 py-2 transition-colors hover:bg-slate-100 hover:text-primary sm:px-3"
-          >
-            IC一覧
-          </Link>
-          {/* ブログは別Worker配信のため通常のアンカーで遷移する */}
-          <a
-            href="/blog/"
-            className="rounded-md px-2 py-2 transition-colors hover:bg-slate-100 hover:text-primary sm:px-3"
-          >
-            ブログ
-          </a>
-        </nav>
       </div>
       </div>
     </header>
