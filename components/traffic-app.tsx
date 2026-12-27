@@ -878,48 +878,54 @@ export function TrafficApp() {
       lon >= b.getWest() && lon <= b.getEast() && lat >= b.getSouth() && lat <= b.getNorth()
 
     if (!sapaMode) {
-      let count = 0
-      for (const [lon, lat, name] of md.nodes) {
-        if (count >= 250) break
-        if (!inBounds(lon, lat)) continue
-        count++
-        L.circleMarker([lat, lon], {
-          radius: 4,
-          color: "#fff",
-          weight: 1.5,
-          fillColor: "#2e9e4f",
-          fillOpacity: 1,
-        }).addTo(group)
-        if (zoom >= 10 && tryPlaceLabel(lat, lon, name)) {
-          L.marker([lat, lon], { interactive: false, icon: labelIcon(name, "#166534") }).addTo(group)
-        }
-      }
-      if (zoom >= 10) {
-        let sapaCount = 0
-        for (const [lon, lat, name, type, detail] of md.sapa) {
-          if (sapaCount >= 120) break
+      const drawNodes = () => {
+        let count = 0
+        for (const [lon, lat, name] of md.nodes) {
+          if (count >= 250) break
           if (!inBounds(lon, lat)) continue
-          sapaCount++
-          const color = type === "SA" ? "#166534" : "#7c3aed"
-          L.circleMarker([lat, lon], { radius: 16, opacity: 0, fillOpacity: 0 })
-            .bindPopup(sapaPopup(name, detail), { autoPan: false })
-            .addTo(group)
+          count++
           L.circleMarker([lat, lon], {
-            radius: 6,
+            radius: 4,
             color: "#fff",
-            weight: 2,
-            fillColor: color,
+            weight: 1.5,
+            fillColor: "#2e9e4f",
             fillOpacity: 1,
-          })
-            .bindPopup(sapaPopup(name, detail), { autoPan: false })
-            .addTo(group)
-          if (zoom >= 11 && tryPlaceLabel(lat, lon, name)) {
-            L.marker([lat, lon], { icon: labelIcon(name, color) })
-              .bindPopup(sapaPopup(name, detail), { autoPan: false })
-              .addTo(group)
+          }).addTo(group)
+          if (zoom >= 10 && tryPlaceLabel(lat, lon, name)) {
+            L.marker([lat, lon], { interactive: false, icon: labelIcon(name, "#166534") }).addTo(group)
           }
         }
       }
+      const drawSapa = () => {
+        if (zoom >= 10) {
+          let sapaCount = 0
+          for (const [lon, lat, name, type, detail] of md.sapa) {
+            if (sapaCount >= 120) break
+            if (!inBounds(lon, lat)) continue
+            sapaCount++
+            const color = type === "SA" ? "#166534" : "#7c3aed"
+            L.circleMarker([lat, lon], { radius: 16, opacity: 0, fillOpacity: 0 })
+              .bindPopup(sapaPopup(name, detail), { autoPan: false })
+              .addTo(group)
+            L.circleMarker([lat, lon], {
+              radius: 6,
+              color: "#fff",
+              weight: 2,
+              fillColor: color,
+              fillOpacity: 1,
+            })
+              .bindPopup(sapaPopup(name, detail), { autoPan: false })
+              .addTo(group)
+            if (zoom >= 11 && tryPlaceLabel(lat, lon, name)) {
+              L.marker([lat, lon], { icon: labelIcon(name, color) })
+                .bindPopup(sapaPopup(name, detail), { autoPan: false })
+                .addTo(group)
+            }
+          }
+        }
+      }
+      // 拡大時はSA・PAラベルも出すため先に配置し、ICは空いた所に置く
+      if (zoom >= 12) { drawSapa(); drawNodes() } else { drawNodes(); drawSapa() }
       group.addTo(map)
       map._labelLayer = group
       return
