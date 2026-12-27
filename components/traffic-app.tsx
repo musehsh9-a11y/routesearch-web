@@ -47,10 +47,66 @@ type TrafficData = {
   jams: Jam[]
   restrictions: Restriction[]
 }
+// SA・PA詳細: [路線, 設備ビットマスク, 駐車大型, 駐車小型, GS営業時間, 公式URL]
+// 生成: scripts/gen-traffic-sapa.py（設備は2026-12-26確認分）。
+// 方向は座標照合で確実に特定できないため含めず、画面でも断定表示しない。
+type SapaDetail = [
+  string | null,
+  number,
+  number | null,
+  number | null,
+  string | null,
+  string | null,
+]
+type SapaEntry = [number, number, string, string, SapaDetail | null]
 type MapData = {
   network: { features: { geometry: { coordinates: [number, number][][] } }[] }
   nodes: [number, number, string][]
-  sapa: [number, number, string, string][]
+  sapa: SapaEntry[]
+}
+
+// 設備ビット順は scripts/gen-traffic-sapa.py の FACILITY_KEYS と一致させる
+const SAPA_FACILITIES = [
+  "給油",
+  "EV充電",
+  "シャワー",
+  "24時間食事",
+  "ドッグラン",
+  "宿泊",
+  "コンビニ",
+  "レストラン",
+  "24時間売店",
+] as const
+// フィルタチップ（先頭6設備）。風呂・ランドリーは不明データが多いため入れない
+const SAPA_FILTERS = SAPA_FACILITIES.slice(0, 6)
+
+const escapeHtml = (s: string) =>
+  s
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+
+function sapaPopup(name: string, detail: SapaDetail | null): string {
+  if (!detail) return `<b>${escapeHtml(name)}</b>`
+  const [route, mask, parkingLarge, parkingSmall, gasHours, officialUrl] =
+    detail
+  const facilities = SAPA_FACILITIES.filter((_, i) => mask & (1 << i))
+  const lines = [`<b>${escapeHtml(name)}</b>`]
+  if (route) lines.push(escapeHtml(route))
+  if (facilities.length > 0) lines.push(facilities.join("・"))
+  const parking = [
+    parkingLarge != null ? `大型${parkingLarge}台` : null,
+    parkingSmall != null ? `小型${parkingSmall}台` : null,
+  ].filter(Boolean)
+  if (parking.length > 0) lines.push(`駐車 ${parking.join("・")}`)
+  if (gasHours) lines.push(`給油 ${escapeHtml(gasHours)}`)
+  if (officialUrl && officialUrl.startsWith("https://")) {
+    lines.push(
+      `<a href="${escapeHtml(officialUrl)}" target="_blank" rel="noopener noreferrer">公式ページ</a>`
+    )
+  }
+  return lines.join("<br>")
 }
 
 declare global {
@@ -187,6 +243,12 @@ export function TrafficApp() {
   const [error, setError] = useState(false)
   const [tab, setTab] = useState("closures")
   const [legendOpen, setLegendOpen] = useState(false)
+  // 地図モード: 初期は交通。パラメータ付き（X投稿の区間ズーム等）でも交通で開く
+  const [mode, setMode] = useState<"traffic" | "sapa">("traffic")
+  const [sapaFilter, setSapaFilter] = useState<number | null>(null)
+  const modeRef = useRef<"traffic" | "sapa">("traffic")
+  const sapaFilterRef = useRef<number | null>(null)
+
   const mapRef = useRef<HTMLDivElement>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const mapInstance = useRef<any>(null)
@@ -566,6 +628,12 @@ export function TrafficApp() {
     const map = mapInstance.current
     const data = dataRef.current
     if (!L || !map || !data) return
+    // SA・PAモードでは交通レイヤーを隠してSA・PAを見やすくする
+    if (modeRef.current === "sapa") {
+      if (map._trafficLayer) map.removeLayer(map._trafficLayer)
+      map._trafficLayer = null
+      return
+    }
     // 区間線は拡大時も消さない。拡大時は白い縁取りを下に敷いて
     // 背景地図の道路と重なっても見分けられるようにし、両端に
     // 端点マーカーを置いて「どこからどこまでか」が分かるようにする。
@@ -776,6 +844,8 @@ export function TrafficApp() {
 
   // IC・SA/PAマーカーとラベル（ズームで出し分け、表示範囲内のみ。
   // ラベルは画面上の矩形が重なるものを間引いて読める状態を保つ）
+  // 交通モード: ICラベル優先（従来どおり）。SA・PAモード: SA・PAラベルを
+  // 先に配置し、ICは小さい点＋薄いグレーの小ラベルで重なったら消す。
   function refreshLabels() {
     const L = window.L
     const map = mapInstance.current
@@ -783,7 +853,8 @@ export function TrafficApp() {
     if (!L || !map || !md) return
     if (map._labelLayer) map.removeLayer(map._labelLayer)
     const zoom = map.getZoom()
-    if (zoom < 9) return
+    const sapaMode = modeRef.current === "sapa"
+    if (zoom < (sapaMode ? 8 : 9)) return
     const b = map.getBounds()
     const group = L.layerGroup()
     const placed: { x1: number; y1: number; x2: number; y2: number }[] = []
@@ -796,53 +867,132 @@ export function TrafficApp() {
       placed.push(box)
       return true
     }
-    const labelIcon = (name: string, color: string) =>
+    const labelIcon = (name: string, color: string, opacity = 1) =>
       L.divIcon({
         className: "",
-        html: `<div style="display:inline-block;background:#fff;border:1px solid ${color};color:${color};border-radius:4px;padding:0 4px;font-size:11px;font-weight:700;white-space:nowrap;transform:translate(-50%,-160%)">${name}</div>`,
+        html: `<div style="display:inline-block;background:#fff;border:1px solid ${color};color:${color};border-radius:4px;padding:0 4px;font-size:11px;font-weight:700;white-space:nowrap;opacity:${opacity};transform:translate(-50%,-160%)">${escapeHtml(name)}</div>`,
         iconSize: [0, 0],
       })
-    let count = 0
-    for (const [lon, lat, name] of md.nodes) {
-      if (count >= 250) break
-      if (lon < b.getWest() || lon > b.getEast() || lat < b.getSouth() || lat > b.getNorth())
-        continue
-      count++
+    const inBounds = (lon: number, lat: number) =>
+      lon >= b.getWest() && lon <= b.getEast() && lat >= b.getSouth() && lat <= b.getNorth()
+
+    if (!sapaMode) {
+      let count = 0
+      for (const [lon, lat, name] of md.nodes) {
+        if (count >= 250) break
+        if (!inBounds(lon, lat)) continue
+        count++
+        L.circleMarker([lat, lon], {
+          radius: 4,
+          color: "#fff",
+          weight: 1.5,
+          fillColor: "#2e9e4f",
+          fillOpacity: 1,
+        }).addTo(group)
+        if (zoom >= 10 && tryPlaceLabel(lat, lon, name)) {
+          L.marker([lat, lon], { interactive: false, icon: labelIcon(name, "#166534") }).addTo(group)
+        }
+      }
+      if (zoom >= 10) {
+        let sapaCount = 0
+        for (const [lon, lat, name, type, detail] of md.sapa) {
+          if (sapaCount >= 120) break
+          if (!inBounds(lon, lat)) continue
+          sapaCount++
+          const color = type === "SA" ? "#166534" : "#7c3aed"
+          L.circleMarker([lat, lon], {
+            radius: 6,
+            color: "#fff",
+            weight: 2,
+            fillColor: color,
+            fillOpacity: 1,
+          })
+            .bindPopup(sapaPopup(name, detail))
+            .addTo(group)
+          if (zoom >= 11 && tryPlaceLabel(lat, lon, name)) {
+            L.marker([lat, lon], { interactive: false, icon: labelIcon(name, color) }).addTo(group)
+          }
+        }
+      }
+      group.addTo(map)
+      map._labelLayer = group
+      return
+    }
+
+    // SA・PAモード: フィルタ該当を先に、その後残りのSA・PA、最後にIC
+    const filterBit = sapaFilterRef.current
+    const matches = (detail: SapaDetail | null) =>
+      filterBit == null || (detail != null && (detail[1] & (1 << filterBit)) !== 0)
+    const visibleSapa = md.sapa.filter(([lon, lat]) => inBounds(lon, lat))
+    const orderedSapa = [
+      ...visibleSapa.filter((e) => matches(e[4])),
+      ...visibleSapa.filter((e) => !matches(e[4])),
+    ]
+    let sapaCount = 0
+    for (const [lon, lat, name, type, detail] of orderedSapa) {
+      if (sapaCount >= 250) break
+      sapaCount++
+      const hit = matches(detail)
+      const color = type === "SA" ? "#166534" : "#7c3aed"
       L.circleMarker([lat, lon], {
-        radius: 4,
+        radius: 6,
         color: "#fff",
-        weight: 1.5,
-        fillColor: "#2e9e4f",
-        fillOpacity: 1,
-      }).addTo(group)
-      if (zoom >= 10 && tryPlaceLabel(lat, lon, name)) {
-        L.marker([lat, lon], { interactive: false, icon: labelIcon(name, "#166534") }).addTo(group)
+        weight: 2,
+        fillColor: color,
+        fillOpacity: hit ? 1 : 0.15,
+        opacity: hit ? 1 : 0.3,
+      })
+        .bindPopup(sapaPopup(name, detail))
+        .addTo(group)
+      // 引いたズームでは点中心、寄せたらラベル。非該当は薄く出す
+      if (zoom >= 9 && tryPlaceLabel(lat, lon, name)) {
+        L.marker([lat, lon], {
+          interactive: false,
+          icon: labelIcon(name, color, hit ? 1 : 0.35),
+        }).addTo(group)
       }
     }
+    // ICは目印として小さく薄く。ラベルは寄せた時だけ、SA・PAと重なれば消える
     if (zoom >= 10) {
-      let sapaCount = 0
-      for (const [lon, lat, name, type] of md.sapa) {
-        if (sapaCount >= 120) break
-        if (lon < b.getWest() || lon > b.getEast() || lat < b.getSouth() || lat > b.getNorth())
-          continue
-        sapaCount++
-        const color = type === "SA" ? "#166534" : "#7c3aed"
+      let count = 0
+      for (const [lon, lat, name] of md.nodes) {
+        if (count >= 250) break
+        if (!inBounds(lon, lat)) continue
+        count++
         L.circleMarker([lat, lon], {
-          radius: 6,
+          radius: 3,
           color: "#fff",
-          weight: 2,
-          fillColor: color,
-          fillOpacity: 1,
-        })
-          .bindPopup(`<b>${name}</b>`)
-          .addTo(group)
+          weight: 1,
+          fillColor: "#9ca3af",
+          fillOpacity: 0.9,
+        }).addTo(group)
         if (zoom >= 11 && tryPlaceLabel(lat, lon, name)) {
-          L.marker([lat, lon], { interactive: false, icon: labelIcon(name, color) }).addTo(group)
+          L.marker([lat, lon], {
+            interactive: false,
+            icon: L.divIcon({
+              className: "",
+              html: `<div style="display:inline-block;color:#6b7280;font-size:10px;font-weight:600;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff;transform:translate(-50%,-170%)">${escapeHtml(name)}</div>`,
+              iconSize: [0, 0],
+            }),
+          }).addTo(group)
         }
       }
     }
     group.addTo(map)
     map._labelLayer = group
+  }
+
+  const switchMode = (next: "traffic" | "sapa") => {
+    modeRef.current = next
+    setMode(next)
+    refreshDynamicLayers()
+    refreshLabels()
+  }
+  const toggleSapaFilter = (bit: number) => {
+    const next = sapaFilterRef.current === bit ? null : bit
+    sapaFilterRef.current = next
+    setSapaFilter(next)
+    refreshLabels()
   }
 
   const flyTo = (c: Closure | Jam) => {
@@ -869,6 +1019,53 @@ export function TrafficApp() {
           </AlertDescription>
         </Alert>
       )}
+
+      <div className="flex flex-col gap-2">
+        <div
+          role="tablist"
+          aria-label="地図モード"
+          className="grid grid-cols-2 gap-1 rounded-lg bg-slate-200/70 p-1"
+        >
+          <Button
+            role="tab"
+            aria-selected={mode === "traffic"}
+            variant={mode === "traffic" ? "default" : "ghost"}
+            className={mode === "traffic" ? "bg-[#14532d] text-white hover:bg-[#14532d]/90" : ""}
+            onClick={() => switchMode("traffic")}
+          >
+            交通
+          </Button>
+          <Button
+            role="tab"
+            aria-selected={mode === "sapa"}
+            variant={mode === "sapa" ? "default" : "ghost"}
+            className={mode === "sapa" ? "bg-[#14532d] text-white hover:bg-[#14532d]/90" : ""}
+            onClick={() => switchMode("sapa")}
+          >
+            SA・PA
+          </Button>
+        </div>
+        {mode === "sapa" && (
+          <div className="flex gap-1.5 overflow-x-auto pb-1">
+            {SAPA_FILTERS.map((label, bit) => (
+              <Button
+                key={label}
+                size="sm"
+                variant={sapaFilter === bit ? "default" : "outline"}
+                aria-pressed={sapaFilter === bit}
+                className={
+                  sapaFilter === bit
+                    ? "shrink-0 rounded-full bg-violet-600 text-white hover:bg-violet-600/90"
+                    : "shrink-0 rounded-full bg-white"
+                }
+                onClick={() => toggleSapaFilter(bit)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
 
       <Card className="overflow-hidden py-0">
         <CardContent className="relative p-0">
@@ -952,6 +1149,7 @@ export function TrafficApp() {
         </CardContent>
       </Card>
 
+      {mode === "traffic" && (
       <Card className="overflow-hidden py-0">
         <CardHeader className="flex flex-row flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-3">
           <Tabs value={tab} onValueChange={setTab}>
@@ -1077,13 +1275,14 @@ export function TrafficApp() {
           )}
         </CardContent>
       </Card>
+      )}
 
       <p className="text-xs leading-relaxed text-slate-500">
         緑の通常路線は全国〜地方表示のみで、拡大時は背景地図の道路表示に切り替わります。通行止め・渋滞・規制の区間線は隣接ICを経由する折れ線で、拡大時も白い縁取り付きで表示し、両端の丸印で区間の範囲を示します。規制アイコンは近いものを集約しています。
         通行止め・渋滞・規制の情報はNEXCO各社の公式交通情報（ドラとら／アイハイウェイ）をもとに5分ごとに更新しています（取得：
         {checkedAt || "—"}）。情報は目安です。実際の規制状況は各道路事業者の公式サイトでご確認ください。
         現在地はブラウザ内だけで使い、サーバーへ送信・保存しません。
-        IC座標：RouteSearchノードデータ。SA・PA座標：OpenStreetMapとの名称照合（909件表示）。
+        IC座標：RouteSearchノードデータ。SA・PA座標：OpenStreetMapとの名称照合（909件表示）。SA・PAの設備・駐車台数・給油営業時間は各事業者の公式情報（2026-12-26確認）で、上下線で設備が異なる場合があります。
         背景地図：© OpenStreetMap contributors。
       </p>
     </div>
