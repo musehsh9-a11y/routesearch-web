@@ -96,7 +96,7 @@ export default async function SapaPage({
             <span aria-current="page">{sapaTitle(s)}</span>
           </nav>
 
-          <div className="mt-3 rounded-xl bg-[#14532d] px-4 py-5 text-white">
+          <div className="mt-3 rounded-xl bg-primary px-4 py-5 text-primary-foreground">
             <p className="text-[13px] opacity-85">
               {s.route}
               {s.direction && !s.route.includes(s.direction)
@@ -164,7 +164,7 @@ export default async function SapaPage({
                 key={b.label}
                 className={
                   b.on
-                    ? "rounded-full border-[1.5px] border-[#166534] bg-white px-3 py-1 text-[13px] font-bold text-[#166534]"
+                    ? "rounded-full border-[1.5px] border-primary bg-white px-3 py-1 text-[13px] font-bold text-primary"
                     : "rounded-full border border-slate-200 bg-white px-3 py-1 text-[13px] text-slate-400 line-through"
                 }
               >
@@ -306,7 +306,7 @@ export default async function SapaPage({
         <div className="flex flex-col gap-2">
           <Link
             href="/"
-            className="flex h-12 w-full items-center justify-center rounded-xl bg-[#14532d] px-4 text-center font-bold text-white transition-colors hover:bg-[#14532d]/90"
+            className="flex h-12 w-full items-center justify-center rounded-xl bg-primary px-4 text-center font-bold text-primary-foreground transition-colors hover:bg-primary/90"
           >
             {nearestIc
               ? `最寄りIC（${nearestIc.name}${nearestIc.km != null ? `・${nearestIc.km}km` : ""}）から料金を調べる`

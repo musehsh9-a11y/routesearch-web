@@ -31,7 +31,7 @@ export default function SapaIndexPage() {
             <ChevronRight className="size-3.5" />
             <span aria-current="page">SA・PA一覧</span>
           </nav>
-          <h1 className="mt-3 border-l-4 border-primary pl-2.5 text-xl font-bold leading-snug text-[#0f2a52] sm:text-2xl">
+          <h1 className="mt-3 border-l-4 border-primary pl-2.5 text-xl font-bold leading-snug text-foreground sm:text-2xl">
             SA・PA一覧
           </h1>
           <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
@@ -50,7 +50,7 @@ export default function SapaIndexPage() {
                 <Link
                   key={s.slug}
                   href={`/sapa/${s.slug}/`}
-                  className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[13px] font-semibold text-slate-700 hover:border-[#166534] hover:text-[#166534]"
+                  className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[13px] font-semibold text-slate-700 hover:border-primary hover:text-primary"
                 >
                   {sapaTitle(s)}
                 </Link>

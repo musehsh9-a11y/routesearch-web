@@ -40,7 +40,7 @@ export function SapaShops({ shops }: { shops: SapaShop[] }) {
             aria-pressed={filter === f}
             className={
               filter === f
-                ? "shrink-0 rounded-full bg-[#14532d] text-white hover:bg-[#14532d]/90"
+                ? "shrink-0 rounded-full"
                 : "shrink-0 rounded-full bg-white"
             }
             onClick={() => setFilter(f)}
@@ -56,16 +56,16 @@ export function SapaShops({ shops }: { shops: SapaShop[] }) {
             className="flex items-baseline justify-between gap-3 border-b border-slate-100 py-2.5 last:border-b-0"
           >
             <div className="min-w-0">
-              <span className="text-sm font-bold text-slate-800">{s.name}</span>
+              <span className="break-words text-sm font-bold text-slate-800 [overflow-wrap:anywhere]">{s.name}</span>
               {s.category && (
                 <span className="block text-[11px] text-slate-500">{s.category}</span>
               )}
             </div>
             {s.hours && (
-              <span className="shrink-0 text-right text-sm font-semibold tabular-nums text-slate-700">
+              <span className="min-w-0 max-w-[58%] break-words text-right text-sm font-semibold tabular-nums text-slate-700 [overflow-wrap:anywhere]">
                 {s.hours}
                 {s.hours.includes("24時間") && (
-                  <span className="block text-[11px] font-bold text-[#166534]">
+                  <span className="block text-[11px] font-bold text-primary">
                     深夜も営業
                   </span>
                 )}
