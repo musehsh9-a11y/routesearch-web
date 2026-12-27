@@ -198,6 +198,15 @@ export function TrafficApp() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const currentPosLayerRef = useRef<any>(null)
   const userMovedRef = useRef(false)
+  // URLパラメータによる初期フォーカス（X投稿リンク等から区間へズーム）
+  // ?lat=35.1&lng=138.2&z=11&tab=closures|jams|restrictions
+  // ?focus=加賀IC&tab=restrictions （IC名でも可。座標がない区間用）
+  const focusRef = useRef<{
+    lat?: number
+    lng?: number
+    zoom: number
+    name?: string
+  } | null>(null)
   // 隣接ICグラフ（通常路線3,102区間から構築）と区間折れ線キャッシュ
   const graphRef = useRef<{
     verts: [number, number][] // [lon, lat]
@@ -220,6 +229,19 @@ export function TrafficApp() {
   }
 
   useEffect(() => {
+    // URLパラメータ（投稿リンクのズーム先・タブ）を先に読む
+    const q = new URLSearchParams(window.location.search)
+    const tabParam = q.get("tab")
+    if (tabParam === "closures" || tabParam === "jams" || tabParam === "restrictions")
+      setTab(tabParam)
+    const lat = Number(q.get("lat"))
+    const lng = Number(q.get("lng"))
+    const zoom = Math.min(15, Math.max(6, Number(q.get("z")) || 11))
+    if (q.get("lat") && q.get("lng") && Number.isFinite(lat) && Number.isFinite(lng)) {
+      focusRef.current = { lat, lng, zoom }
+    } else if (q.get("focus")) {
+      focusRef.current = { name: q.get("focus") || "", zoom }
+    }
     // 初回取得と5分ごとの再取得（外部APIとの同期）
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load()
@@ -327,8 +349,35 @@ export function TrafficApp() {
         map.on("dragstart", () => {
           userMovedRef.current = true
         })
-        // 開いた時に現在地を取得して周辺にズーム（取れなければ全国表示のまま）
-        locateCurrentPosition(false)
+        // 投稿リンク等のフォーカス指定があれば、そのIC・区間へズームして開く
+        // （通行止め・渋滞・規制・雪の全種類共通）。なければ現在地ズーム。
+        const focus = focusRef.current
+        let focused = false
+        if (focus?.lat != null && focus?.lng != null) {
+          map.setView([focus.lat, focus.lng], focus.zoom, { animate: false })
+          focused = true
+        } else if (focus?.name) {
+          const base = normIc(focus.name).replace(
+            /(IC|JCT|スマートIC|入口|出口)$/,
+            ""
+          )
+          const node = (md.nodes as [number, number, string][]).find(
+            (n) => n[2] === base || n[2] === normIc(focus.name)
+          )
+          if (node) {
+            map.setView([node[1], node[0]], focus.zoom, { animate: false })
+            focused = true
+          }
+        }
+        if (focused) {
+          userMovedRef.current = true
+          refreshNetworkVisibility()
+          refreshDynamicLayers()
+          refreshLabels()
+        } else {
+          // 開いた時に現在地を取得して周辺にズーム（取れなければ全国表示のまま）
+          locateCurrentPosition(false)
+        }
       } catch {
         setError(true)
       }
@@ -773,6 +822,18 @@ export function TrafficApp() {
         ) : (
           "最新の交通情報を取得しています…"
         )}
+      </p>
+
+      <p className="text-sm text-slate-600">
+        通行止め・渋滞・規制の速報はXでも出しています：
+        <a
+          href="https://x.com/Kosoku_ryokin"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-bold text-[#0f2a52] underline underline-offset-2 hover:text-blue-700"
+        >
+          @Kosoku_ryokin
+        </a>
       </p>
 
       {error && (
