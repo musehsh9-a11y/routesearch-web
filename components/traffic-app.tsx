@@ -550,7 +550,7 @@ export function TrafficApp() {
       }
     }
     // 規制: 区間線（破線）＋種類別アイコン。アイコンは画面上で近いものを
-    // 集約し、件数バッジ付きで出す（全国表示でも埋もれないように）。
+    // 集約して出す（全国表示でも埋もれないように）。
     const zoom = map.getZoom()
     const cell = zoom < 7 ? 40 : zoom < 10 ? 32 : 26
     const clusters = new Map<
@@ -594,10 +594,6 @@ export function TrafficApp() {
     }
     for (const { x: lat, y: lon, items } of clusters.values()) {
       const kind = restrictionKind(items[0])
-      const countBadge =
-        items.length > 1
-          ? `<div style="position:absolute;right:-7px;top:-7px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:#111827;color:#fff;border:1.5px solid #fff;font-size:10px;font-weight:700;line-height:14px;text-align:center">${items.length}</div>`
-          : ""
       const popup =
         items.length === 1
           ? `<b>${normRoad(items[0].road)} ${RESTRICTION_LABEL[kind]}</b><br>${sectionText(items[0])}${items[0].direction ? `（${items[0].direction}）` : ""}<br>事象：${items[0].reason || ""}`
@@ -613,7 +609,7 @@ export function TrafficApp() {
       L.marker([lat, lon], {
         icon: L.divIcon({
           className: "",
-          html: `<div style="position:relative;width:24px;height:24px">${restrictionSvg(kind)}${countBadge}</div>`,
+          html: `<div style="position:relative;width:24px;height:24px">${restrictionSvg(kind)}</div>`,
           iconSize: [24, 24],
           iconAnchor: [12, 12],
         }),
@@ -986,7 +982,7 @@ export function TrafficApp() {
       </Card>
 
       <p className="text-xs leading-relaxed text-slate-500">
-        緑の通常路線は全国〜地方表示のみで、拡大時は背景地図の道路表示に切り替わります。通行止め・渋滞・規制の区間線は隣接ICを経由する折れ線で、拡大時（ズーム11以上）は線を消してアイコン・マーカーのみで位置を示します。規制アイコンは近いものを集約し、数字は件数です。
+        緑の通常路線は全国〜地方表示のみで、拡大時は背景地図の道路表示に切り替わります。通行止め・渋滞・規制の区間線は隣接ICを経由する折れ線で、拡大時（ズーム11以上）は線を消してアイコン・マーカーのみで位置を示します。規制アイコンは近いものを集約しています。
         通行止め・渋滞・規制の情報はNEXCO各社の公式交通情報（ドラとら／アイハイウェイ）をもとに5分ごとに更新しています（取得：
         {checkedAt || "—"}）。情報は目安です。実際の規制状況は各道路事業者の公式サイトでご確認ください。
         現在地はブラウザ内だけで使い、サーバーへ送信・保存しません。
