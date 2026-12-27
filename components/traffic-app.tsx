@@ -7,12 +7,12 @@
 // 路線・IC・SA/PAの静的データ: /traffic-map-data.json（RouteSearchノード＋OSM照合）。
 
 import { useEffect, useRef, useState } from "react"
-import { AlertTriangle, LocateFixed, MapPin, RefreshCw } from "lucide-react"
+import { AlertTriangle, Info, LocateFixed, RefreshCw, X } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
@@ -186,6 +186,7 @@ export function TrafficApp() {
   const [data, setData] = useState<TrafficData | null>(null)
   const [error, setError] = useState(false)
   const [tab, setTab] = useState("closures")
+  const [legendOpen, setLegendOpen] = useState(false)
   const mapRef = useRef<HTMLDivElement>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const mapInstance = useRef<any>(null)
@@ -614,14 +615,28 @@ export function TrafficApp() {
     const group = L.layerGroup()
     for (const j of data.jams) {
       if (j.from_point && j.to_point) {
-        addSectionLine(
+        const jamLine =
           sectionPolyline(j.from_point, j.to_point, j.from_ic, j.to_ic) || [
             [j.from_point.lat, j.from_point.lon],
             [j.to_point.lat, j.to_point.lon],
-          ],
+          ]
+        const jamPopup = `<b>${normRoad(j.road)} 渋滞</b><br>${normIc(j.head_point_name || j.to_ic)}付近 ${j.distance_km ?? ""}km`
+        addSectionLine(
+          jamLine,
           { color: "#f97316", weight: lineWeight(6), opacity: 0.95 },
-          `<b>${normRoad(j.road)} 渋滞</b><br>${normIc(j.head_point_name || j.to_ic)}付近 ${j.distance_km ?? ""}km`
+          jamPopup
         )
+        L.marker(polylineMid(jamLine), {
+          icon: L.divIcon({
+            className: "",
+            html: '<div style="width:40px;height:40px;display:flex;align-items:center;justify-content:center"><div style="width:22px;height:22px;border-radius:50%;background:#f97316;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4);color:#fff;font-size:14px;font-weight:700;line-height:18px;text-align:center">!</div></div>',
+            iconSize: [40, 40],
+            iconAnchor: [20, 20],
+          }),
+          zIndexOffset: 500,
+        })
+          .bindPopup(jamPopup)
+          .addTo(group)
       } else if (j.to_point || j.from_point) {
         const p = (j.to_point || j.from_point) as Point & object
         L.circleMarker([p.lat, p.lon], {
@@ -695,9 +710,9 @@ export function TrafficApp() {
       L.marker([lat, lon], {
         icon: L.divIcon({
           className: "",
-          html: `<div style="position:relative;width:24px;height:24px">${restrictionSvg(kind)}</div>`,
-          iconSize: [24, 24],
-          iconAnchor: [12, 12],
+          html: `<div style="width:40px;height:40px;display:flex;align-items:center;justify-content:center"><div style="width:24px;height:24px">${restrictionSvg(kind)}</div></div>`,
+          iconSize: [40, 40],
+          iconAnchor: [20, 20],
         }),
         zIndexOffset: 500,
       })
@@ -729,9 +744,9 @@ export function TrafficApp() {
         L.marker(mid, {
           icon: L.divIcon({
             className: "",
-            html: '<div style="width:20px;height:20px;border-radius:50%;background:#dc2626;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4);position:relative"><div style="position:absolute;left:2px;right:2px;top:7px;height:4px;background:#fff;border-radius:2px"></div></div>',
-            iconSize: [20, 20],
-            iconAnchor: [10, 10],
+            html: '<div style="width:40px;height:40px;display:flex;align-items:center;justify-content:center"><div style="width:20px;height:20px;border-radius:50%;background:#dc2626;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4);position:relative"><div style="position:absolute;left:2px;right:2px;top:7px;height:4px;background:#fff;border-radius:2px"></div></div></div>',
+            iconSize: [40, 40],
+            iconAnchor: [20, 20],
           }),
         })
           .bindPopup(
@@ -845,32 +860,6 @@ export function TrafficApp() {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm leading-relaxed text-slate-600">
-        {data ? (
-          <>
-            {checkedAt} 時点で、通行止めは{" "}
-            <strong className="text-red-600">{data.closures.length}件</strong>、渋滞は{" "}
-            <strong className="text-orange-600">{data.jams.length}件</strong>、規制は{" "}
-            <strong className="text-sky-700">{data.restrictions.length}件</strong> です。
-            拡大するとIC・SA・PAが表示されます。出発前に公式の交通情報を確認してください。
-          </>
-        ) : (
-          "最新の交通情報を取得しています…"
-        )}
-      </p>
-
-      <p className="text-sm text-slate-600">
-        通行止め・渋滞・規制の速報はXでも出しています：
-        <a
-          href="https://x.com/Kosoku_ryokin"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-bold text-[#0f2a52] underline underline-offset-2 hover:text-blue-700"
-        >
-          @Kosoku_ryokin
-        </a>
-      </p>
-
       {error && (
         <Alert variant="destructive">
           <AlertTriangle className="size-4" />
@@ -882,71 +871,83 @@ export function TrafficApp() {
       )}
 
       <Card className="overflow-hidden py-0">
-        <CardHeader className="flex flex-row flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-3">
-          <CardTitle className="text-[15px]">全国の通行止め・渋滞</CardTitle>
-          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
-            <span>
-              <span className="mr-1 inline-block h-1 w-5 rounded bg-[#2e9e4f] align-middle" />
-              通常路線
-            </span>
-            <span>
-              <span className="mr-1 inline-block h-1 w-5 rounded bg-red-600 align-middle" />
-              通行止め
-            </span>
-            <span>
-              <span className="mr-1 inline-block h-1 w-5 rounded bg-orange-500 align-middle" />
-              渋滞
-            </span>
-            <span>
-              <span className="mr-1 inline-block size-2.5 rounded-sm bg-green-800 align-middle" />
-              SA
-            </span>
-            <span>
-              <span className="mr-1 inline-block size-2.5 rounded-sm bg-violet-600 align-middle" />
-              PA
-            </span>
-            <span className="flex items-center gap-1">
-              <RestrictionIcon kind="lane_restriction" />
-              車線規制
-            </span>
-            <span className="flex items-center gap-1">
-              <RestrictionIcon kind="chain_restriction" />
-              チェーン規制
-            </span>
-            <span className="flex items-center gap-1">
-              <RestrictionIcon kind="winter_tire_restriction" />
-              冬用タイヤ規制
-            </span>
-            <span className="flex items-center gap-1">
-              <RestrictionIcon kind="speed_restriction" />
-              速度規制
-            </span>
-          </div>
-          <div className="ml-auto flex gap-2">
+        <CardContent className="relative p-0">
+          <div className="absolute right-3 top-3 z-[1000] flex gap-2">
+          <div className="relative">
             <Button
               variant="outline"
               size="sm"
+              className="bg-white shadow"
+              aria-expanded={legendOpen}
+              onClick={() => setLegendOpen((v) => !v)}
+            >
+              <Info className="size-4" />
+              凡例
+            </Button>
+            {legendOpen && (
+              <div className="absolute right-0 top-full z-[1000] mt-2 w-56 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-sm font-bold text-[#0f2a52]">アイコンの説明</span>
+                  <button
+                    type="button"
+                    aria-label="閉じる"
+                    className="rounded p-1 text-slate-500 hover:bg-slate-100"
+                    onClick={() => setLegendOpen(false)}
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
+                <ul className="flex flex-col gap-2 text-sm text-slate-700">
+                  <li className="flex items-center gap-2">
+                    <span className="inline-block h-1 w-6 rounded bg-[#2e9e4f]" />
+                    通常路線
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <span className="inline-block h-1 w-6 rounded bg-red-600" />
+                    通行止め
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <span className="inline-block h-1 w-6 rounded bg-orange-500" />
+                    渋滞
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <span className="inline-block size-2.5 rounded-sm bg-green-800" />
+                    SA
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <span className="inline-block size-2.5 rounded-sm bg-violet-600" />
+                    PA
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <RestrictionIcon kind="lane_restriction" />
+                    車線規制
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <RestrictionIcon kind="chain_restriction" />
+                    チェーン規制
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <RestrictionIcon kind="winter_tire_restriction" />
+                    冬用タイヤ規制
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <RestrictionIcon kind="speed_restriction" />
+                    速度規制
+                  </li>
+                </ul>
+              </div>
+            )}
+          </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="bg-white shadow"
               onClick={() => locateCurrentPosition(true)}
             >
               <LocateFixed className="size-4" />
               現在地
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                mapInstance.current?.fitBounds([
-                  [30.8, 129.0],
-                  [45.6, 146.2],
-                ])
-              }}
-            >
-              <MapPin className="size-4" />
-              全国表示
-            </Button>
           </div>
-        </CardHeader>
-        <CardContent className="p-0">
           <div ref={mapRef} className="h-[62vh] min-h-[420px] w-full" />
         </CardContent>
       </Card>
