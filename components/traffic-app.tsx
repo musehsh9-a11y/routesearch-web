@@ -47,7 +47,7 @@ type TrafficData = {
   jams: Jam[]
   restrictions: Restriction[]
 }
-// SA・PA詳細: [路線, 設備ビットマスク, 駐車大型, 駐車小型, GS営業時間, 公式URL]
+// SA・PA詳細: [路線, 設備ビットマスク, 駐車大型, 駐車小型, GS営業時間, 詳細ページURL]
 // 生成: scripts/gen-traffic-sapa.py（設備は2026-12-26確認分）。
 // 方向は座標照合で確実に特定できないため含めず、画面でも断定表示しない。
 type SapaDetail = [
@@ -89,7 +89,7 @@ const escapeHtml = (s: string) =>
 
 function sapaPopup(name: string, detail: SapaDetail | null): string {
   if (!detail) return `<b>${escapeHtml(name)}</b>`
-  const [route, mask, parkingLarge, parkingSmall, gasHours, officialUrl] =
+  const [route, mask, parkingLarge, parkingSmall, gasHours, detailPath] =
     detail
   const facilities = SAPA_FACILITIES.filter((_, i) => mask & (1 << i))
   const lines = [`<b>${escapeHtml(name)}</b>`]
@@ -101,9 +101,9 @@ function sapaPopup(name: string, detail: SapaDetail | null): string {
   ].filter(Boolean)
   if (parking.length > 0) lines.push(`駐車 ${parking.join("・")}`)
   if (gasHours) lines.push(`給油 ${escapeHtml(gasHours)}`)
-  if (officialUrl && officialUrl.startsWith("https://")) {
+  if (detailPath && detailPath.startsWith("/sapa/")) {
     lines.push(
-      `<a href="${escapeHtml(officialUrl)}" target="_blank" rel="noopener noreferrer">公式ページ</a>`
+      `<a href="${escapeHtml(encodeURI(detailPath))}">詳細を見る</a>`
     )
   }
   return lines.join("<br>")
@@ -371,7 +371,7 @@ export function TrafficApp() {
       try {
         const [md] = await Promise.all([
           // データ形式を変えたらvを上げる（旧JSONキャッシュで設備が空になる事故防止）
-          fetch("/traffic-map-data.json?v=20261228").then((r) => r.json()),
+          fetch("/traffic-map-data.json?v=20261228-2").then((r) => r.json()),
           loadLeaflet(),
         ])
         if (cancelled || !mapRef.current || mapInstance.current) return

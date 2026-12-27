@@ -3,12 +3,14 @@
 
 入力:
   ~/workspace/sapa-data/traffic/sapa_coords.json  (座標909件、路線・方向付き)
-  ~/workspace/sapa-data/data/sapa.json            (設備918件)
+  data/sapa.json                                  (設備918件、slug付き。
+                                                   scripts/gen-sapa-data.py で生成)
 出力:
   public/traffic-map-data.json の sapa を
   [lon, lat, name, type, [route, facilityMask, parkingLarge, parkingSmall,
-                          gasStationHours, officialUrl]]
-  に差し替える。network / nodes はそのまま保持する。
+                          gasStationHours, detailPath]]
+  に差し替える。detailPath は自サイトの詳細ページ /sapa/<slug>/。
+  network / nodes はそのまま保持する。
 
 facilityMask のビット順は components/traffic-app.tsx の SAPA_FACILITIES と一致させる。
 方向はOSM名称照合で確実に特定できない場合があるため出力に含めない
@@ -19,7 +21,7 @@ from pathlib import Path
 
 HOME = Path.home()
 COORDS = HOME / "workspace/sapa-data/traffic/sapa_coords.json"
-SAPA = HOME / "workspace/sapa-data/data/sapa.json"
+SAPA = Path(__file__).resolve().parent.parent / "data/sapa.json"
 OUT = Path(__file__).resolve().parent.parent / "public/traffic-map-data.json"
 
 # ビット順: traffic-app.tsx の SAPA_FACILITIES と同じ
@@ -76,7 +78,7 @@ def main():
                 parking.get("large"),
                 parking.get("small"),
                 (row.get("facilities") or {}).get("gas_station_hours"),
-                row.get("official_url"),
+                f"/sapa/{row['slug']}/",
             ],
         ])
 
