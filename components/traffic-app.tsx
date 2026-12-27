@@ -565,24 +565,63 @@ export function TrafficApp() {
     const map = mapInstance.current
     const data = dataRef.current
     if (!L || !map || !data) return
-    // 拡大時（ズーム11以上）は直線が道路から外れて見えるため線を消し、
-    // アイコン・マーカーのみで位置を示す
-    const showLines = map.getZoom() < 11
+    // 区間線は拡大時も消さない。拡大時は白い縁取りを下に敷いて
+    // 背景地図の道路と重なっても見分けられるようにし、両端に
+    // 端点マーカーを置いて「どこからどこまでか」が分かるようにする。
+    const zoomLevel = map.getZoom()
+    const detailed = zoomLevel >= 11
+    // 拡大するほど線を細くして、背景の道路を覆わないようにする
+    const lineWeight = (base: number) =>
+      zoomLevel >= 13
+        ? Math.max(2.5, base - 2.5)
+        : zoomLevel === 12
+          ? Math.max(3, base - 2)
+          : zoomLevel === 11
+            ? Math.max(3.5, base - 1.5)
+            : base
+    const addSectionLine = (
+      line: [number, number][],
+      style: { color: string; weight: number; opacity: number; dashArray?: string },
+      popup: string
+    ) => {
+      if (detailed) {
+        L.polyline(line, {
+          color: "#ffffff",
+          weight: style.weight + (zoomLevel >= 13 ? 2.5 : 3),
+          opacity: 0.9,
+          lineCap: "round",
+          lineJoin: "round",
+        }).addTo(group)
+      }
+      L.polyline(line, { ...style, lineCap: "round", lineJoin: "round" })
+        .bindPopup(popup)
+        .addTo(group)
+      if (detailed && line.length >= 2) {
+        for (const end of [line[0], line[line.length - 1]]) {
+          L.circleMarker(end, {
+            radius: zoomLevel >= 13 ? 4 : 5,
+            color: "#ffffff",
+            weight: 2,
+            fillColor: style.color,
+            fillOpacity: 1,
+          })
+            .bindPopup(popup)
+            .addTo(group)
+        }
+      }
+    }
     if (map._trafficLayer) map.removeLayer(map._trafficLayer)
     const group = L.layerGroup()
     for (const j of data.jams) {
-      if (j.from_point && j.to_point && showLines) {
-        L.polyline(
+      if (j.from_point && j.to_point) {
+        addSectionLine(
           sectionPolyline(j.from_point, j.to_point, j.from_ic, j.to_ic) || [
             [j.from_point.lat, j.from_point.lon],
             [j.to_point.lat, j.to_point.lon],
           ],
-          { color: "#f97316", weight: 6, opacity: 0.95 }
+          { color: "#f97316", weight: lineWeight(6), opacity: 0.95 },
+          `<b>${normRoad(j.road)} 渋滞</b><br>${normIc(j.head_point_name || j.to_ic)}付近 ${j.distance_km ?? ""}km`
         )
-          .bindPopup(
-            `<b>${normRoad(j.road)} 渋滞</b><br>${normIc(j.head_point_name || j.to_ic)}付近 ${j.distance_km ?? ""}km`
-          )
-          .addTo(group)
       } else if (j.to_point || j.from_point) {
         const p = (j.to_point || j.from_point) as Point & object
         L.circleMarker([p.lat, p.lon], {
@@ -618,19 +657,17 @@ export function TrafficApp() {
           ? sectionPolyline(pts[0], pts[1], c.from_ic, c.to_ic) ||
             pts.map((p) => [p.lat, p.lon] as [number, number])
           : null
-      if (line && showLines) {
-        L.polyline(line,
+      if (line) {
+        addSectionLine(
+          line,
           {
             color: RESTRICTION_COLOR[kind],
-            weight: kind === "lane_restriction" ? 5 : 4,
-            opacity: 0.85,
+            weight: lineWeight(kind === "lane_restriction" ? 5 : 4),
+            opacity: 0.9,
             dashArray: "7 5",
-          }
+          },
+          `<b>${normRoad(c.road)} ${RESTRICTION_LABEL[kind]}</b><br>${sectionText(c)}${c.direction ? `（${c.direction}）` : ""}<br>事象：${c.reason || ""}`
         )
-          .bindPopup(
-            `<b>${normRoad(c.road)} ${RESTRICTION_LABEL[kind]}</b><br>${sectionText(c)}${c.direction ? `（${c.direction}）` : ""}<br>事象：${c.reason || ""}`
-          )
-          .addTo(group)
       }
       const mid: [number, number] = line
         ? polylineMid(line)
@@ -679,14 +716,12 @@ export function TrafficApp() {
         const line: [number, number][] =
           sectionPolyline(pts[0], pts[1], c.from_ic, c.to_ic) ||
           pts.map((p) => [p.lat, p.lon] as [number, number])
-        if (!isRamp && showLines) {
-          L.polyline(line,
-            { color: "#dc2626", weight: 6, opacity: 0.95 }
+        if (!isRamp) {
+          addSectionLine(
+            line,
+            { color: "#dc2626", weight: lineWeight(6), opacity: 0.95 },
+            `<b>${normRoad(c.road)} 通行止め</b><br>${sectionText(c)}<br>事象：${c.reason || ""}`
           )
-            .bindPopup(
-              `<b>${normRoad(c.road)} 通行止め</b><br>${sectionText(c)}<br>事象：${c.reason || ""}`
-            )
-            .addTo(group)
         }
         const mid: [number, number] = isRamp
           ? [(pts[0].lat + pts[1].lat) / 2, (pts[0].lon + pts[1].lon) / 2]
@@ -1043,7 +1078,7 @@ export function TrafficApp() {
       </Card>
 
       <p className="text-xs leading-relaxed text-slate-500">
-        緑の通常路線は全国〜地方表示のみで、拡大時は背景地図の道路表示に切り替わります。通行止め・渋滞・規制の区間線は隣接ICを経由する折れ線で、拡大時（ズーム11以上）は線を消してアイコン・マーカーのみで位置を示します。規制アイコンは近いものを集約しています。
+        緑の通常路線は全国〜地方表示のみで、拡大時は背景地図の道路表示に切り替わります。通行止め・渋滞・規制の区間線は隣接ICを経由する折れ線で、拡大時も白い縁取り付きで表示し、両端の丸印で区間の範囲を示します。規制アイコンは近いものを集約しています。
         通行止め・渋滞・規制の情報はNEXCO各社の公式交通情報（ドラとら／アイハイウェイ）をもとに5分ごとに更新しています（取得：
         {checkedAt || "—"}）。情報は目安です。実際の規制状況は各道路事業者の公式サイトでご確認ください。
         現在地はブラウザ内だけで使い、サーバーへ送信・保存しません。
