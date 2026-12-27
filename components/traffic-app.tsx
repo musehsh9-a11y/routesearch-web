@@ -93,7 +93,93 @@ const RESTRICTION_LABEL: Record<string, string> = {
   lane_restriction: "車線規制",
   chain_restriction: "チェーン規制",
   winter_tire_restriction: "冬用タイヤ規制",
+  speed_restriction: "速度規制",
   other_restriction: "規制",
+}
+
+// 規制アイコン（自作SVG。公式アイコンの流用なし）。
+// 種類ごとに色と形を変え、地図・凡例・一覧で同じ絵を使う。
+type RestrictionKind =
+  | "lane_restriction"
+  | "chain_restriction"
+  | "winter_tire_restriction"
+  | "speed_restriction"
+  | "other_restriction"
+
+function restrictionKind(c: Restriction): RestrictionKind {
+  if (c.category === "lane_restriction") return "lane_restriction"
+  if (c.category === "chain_restriction") return "chain_restriction"
+  if (c.category === "winter_tire_restriction") return "winter_tire_restriction"
+  if (c.category === "speed_restriction" || (c.info_name || "").includes("速度"))
+    return "speed_restriction"
+  return "other_restriction"
+}
+
+const RESTRICTION_COLOR: Record<RestrictionKind, string> = {
+  lane_restriction: "#d97706",
+  chain_restriction: "#1d4ed8",
+  winter_tire_restriction: "#0284c7",
+  speed_restriction: "#dc2626",
+  other_restriction: "#7c3aed",
+}
+
+// アイコン本体のSVG（24x24）。地図のdivIconとReact表示で共用する。
+function restrictionSvg(kind: RestrictionKind): string {
+  const bg = RESTRICTION_COLOR[kind]
+  const frame = (inner: string, shape: "square" | "circle" | "triangle") => {
+    const base =
+      shape === "circle"
+        ? `<circle cx="12" cy="12" r="10" fill="${bg}" stroke="#fff" stroke-width="2"/>`
+        : shape === "triangle"
+          ? `<path d="M12 2.5 L22 20.5 L2 20.5 Z" fill="${bg}" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>`
+          : `<rect x="2" y="2" width="20" height="20" rx="5" fill="${bg}" stroke="#fff" stroke-width="2"/>`
+    return `<svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" style="display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))">${base}${inner}</svg>`
+  }
+  switch (kind) {
+    case "lane_restriction":
+      // 工事コーン
+      return frame(
+        '<path d="M12 5 L16.5 17 L7.5 17 Z" fill="#fff"/><rect x="9.6" y="10.5" width="4.8" height="2.2" fill="' +
+          bg +
+          '"/><rect x="6" y="17.5" width="12" height="2" rx="1" fill="#fff"/>',
+        "square"
+      )
+    case "chain_restriction":
+      // 鎖の輪2つ
+      return frame(
+        '<g fill="none" stroke="#fff" stroke-width="2.4"><circle cx="9" cy="15" r="4"/><circle cx="15" cy="9" r="4"/></g>',
+        "circle"
+      )
+    case "winter_tire_restriction":
+      // タイヤ＋雪の結晶
+      return frame(
+        '<circle cx="12" cy="12" r="6.5" fill="none" stroke="#fff" stroke-width="3"/><g stroke="#fff" stroke-width="1.6" stroke-linecap="round"><path d="M12 8.5 V15.5 M9 10 L15 14 M15 10 L9 14"/></g>',
+        "square"
+      )
+    case "speed_restriction":
+      // 速度標識風の赤丸（数字は出さず針で示す）
+      return (
+        '<svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" style="display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))">' +
+        '<circle cx="12" cy="12" r="10" fill="#fff" stroke="#dc2626" stroke-width="3.5"/>' +
+        '<path d="M12 12 L16 8" stroke="#111827" stroke-width="2.2" stroke-linecap="round"/>' +
+        '<circle cx="12" cy="12" r="1.8" fill="#111827"/></svg>'
+      )
+    default:
+      return frame(
+        '<rect x="11" y="9" width="2" height="6" rx="1" fill="#fff"/><circle cx="12" cy="17.6" r="1.3" fill="#fff"/>',
+        "triangle"
+      )
+  }
+}
+
+function RestrictionIcon({ kind }: { kind: RestrictionKind }) {
+  return (
+    <span
+      aria-hidden
+      className="inline-block shrink-0 align-middle [&>svg]:size-5"
+      dangerouslySetInnerHTML={{ __html: restrictionSvg(kind) }}
+    />
+  )
 }
 
 export function TrafficApp() {
@@ -112,6 +198,13 @@ export function TrafficApp() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const currentPosLayerRef = useRef<any>(null)
   const userMovedRef = useRef(false)
+  // 隣接ICグラフ（通常路線3,102区間から構築）と区間折れ線キャッシュ
+  const graphRef = useRef<{
+    verts: [number, number][] // [lon, lat]
+    adj: Map<number, [number, number][]>
+    byName: Map<string, number[]>
+  } | null>(null)
+  const polylineCacheRef = useRef(new Map<string, [number, number][] | null>())
 
   const load = async () => {
     try {
@@ -226,7 +319,11 @@ export function TrafficApp() {
           refreshDynamicLayers()
           refreshLabels()
         })
-        map.on("moveend", refreshLabels)
+        map.on("moveend", () => {
+          // 規制アイコンの集約は画面位置で決まるため移動でも描き直す
+          refreshDynamicLayers()
+          refreshLabels()
+        })
         map.on("dragstart", () => {
           userMovedRef.current = true
         })
@@ -260,7 +357,160 @@ export function TrafficApp() {
     }
   }
 
-  // 通行止め・渋滞レイヤーを最新データで描き直す
+  // 区間線を端点同士の直線ではなく、隣接ICを経由する折れ線にする。
+  // 通常路線の隣接区間グラフ上でA*探索し、中間IC列を辿る。
+  // 辿れない区間（端点がグラフから遠い・孤立ノード等）はnullを返し直線で描く。
+  function sectionPolyline(
+    from: { lon: number; lat: number },
+    to: { lon: number; lat: number },
+    fromName?: string | null,
+    toName?: string | null
+  ): [number, number][] | null {
+    const md = mapDataRef.current
+    if (!md) return null
+    if (!graphRef.current) {
+      const verts: [number, number][] = []
+      const index = new Map<string, number>()
+      const adj = new Map<number, [number, number][]>()
+      const vid = (lon: number, lat: number) => {
+        const k = `${lon.toFixed(5)},${lat.toFixed(5)}`
+        let i = index.get(k)
+        if (i === undefined) {
+          i = verts.length
+          index.set(k, i)
+          verts.push([lon, lat])
+          adj.set(i, [])
+        }
+        return i
+      }
+      const distKm = (a: [number, number], b: [number, number]) =>
+        Math.hypot((a[0] - b[0]) * 0.9, a[1] - b[1]) * 111
+      for (const seg of md.network.features[0].geometry.coordinates) {
+        const a = vid(seg[0][0], seg[0][1])
+        const b = vid(seg[1][0], seg[1][1])
+        const w = distKm(verts[a], verts[b])
+        adj.get(a)!.push([b, w])
+        adj.get(b)!.push([a, w])
+      }
+      const byName = new Map<string, number[]>()
+      for (const [lon, lat, name] of md.nodes) {
+        const i = index.get(`${lon.toFixed(5)},${lat.toFixed(5)}`)
+        if (i === undefined) continue
+        const arr = byName.get(name) || []
+        if (!arr.includes(i)) arr.push(i)
+        byName.set(name, arr)
+      }
+      graphRef.current = { verts, adj, byName }
+    }
+    const { verts, adj, byName } = graphRef.current
+    const distKm = (a: [number, number], b: [number, number]) =>
+      Math.hypot((a[0] - b[0]) * 0.9, a[1] - b[1]) * 111
+    // 端点をグラフ頂点へ寄せる。IC名が一致する頂点があれば優先（座標が
+    // 数kmずれているJCT等）、なければ3km以内の最近傍頂点。
+    const snap = (p: { lon: number; lat: number }, name?: string | null) => {
+      const base = normIc(name).replace(/(IC|JCT|スマートIC|入口|出口)$/, "")
+      const cand = base ? byName.get(base) : undefined
+      if (cand && cand.length > 0) {
+        let best = cand[0]
+        let bestD = Infinity
+        for (const i of cand) {
+          const d = distKm(verts[i], [p.lon, p.lat])
+          if (d < bestD) {
+            bestD = d
+            best = i
+          }
+        }
+        if (bestD <= 10) return best
+      }
+      let best = -1
+      let bestD = Infinity
+      for (let i = 0; i < verts.length; i++) {
+        const d = distKm(verts[i], [p.lon, p.lat])
+        if (d < bestD) {
+          bestD = d
+          best = i
+        }
+      }
+      return bestD <= 3 ? best : -1
+    }
+    const s = snap(from, fromName)
+    const t = snap(to, toName)
+    if (s < 0 || t < 0) return null
+    const cacheKey = `${s}:${t}`
+    const cached = polylineCacheRef.current.get(cacheKey)
+    if (cached !== undefined) return cached
+    let result: [number, number][] | null = null
+    if (s === t) {
+      result = [
+        [from.lat, from.lon],
+        [to.lat, to.lon],
+      ]
+    } else {
+      // A*探索
+      const gScore = new Map<number, number>([[s, 0]])
+      const prev = new Map<number, number>()
+      const open: [number, number][] = [[distKm(verts[s], verts[t]), s]]
+      const closed = new Set<number>()
+      while (open.length > 0) {
+        let bi = 0
+        for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i
+        const [, u] = open.splice(bi, 1)[0]
+        if (u === t) break
+        if (closed.has(u)) continue
+        closed.add(u)
+        for (const [v, w] of adj.get(u) || []) {
+          const nd = (gScore.get(u) ?? Infinity) + w
+          if (nd < (gScore.get(v) ?? Infinity)) {
+            gScore.set(v, nd)
+            prev.set(v, u)
+            open.push([nd + distKm(verts[v], verts[t]), v])
+          }
+        }
+      }
+      if (prev.has(t)) {
+        const path: number[] = []
+        let u = t
+        while (u !== s) {
+          path.push(u)
+          u = prev.get(u)!
+        }
+        path.push(s)
+        path.reverse()
+        result = [
+          [from.lat, from.lon],
+          ...path.map((i) => [verts[i][1], verts[i][0]] as [number, number]),
+          [to.lat, to.lon],
+        ]
+      }
+    }
+    polylineCacheRef.current.set(cacheKey, result)
+    return result
+  }
+
+  // 折れ線の長さ方向の中点（アイコンを道路上に置くため）
+  function polylineMid(line: [number, number][]): [number, number] {
+    let total = 0
+    const segLens: number[] = []
+    for (let i = 1; i < line.length; i++) {
+      const d = Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1])
+      segLens.push(d)
+      total += d
+    }
+    let remain = total / 2
+    for (let i = 0; i < segLens.length; i++) {
+      if (remain <= segLens[i]) {
+        const t = segLens[i] === 0 ? 0 : remain / segLens[i]
+        return [
+          line[i][0] + (line[i + 1][0] - line[i][0]) * t,
+          line[i][1] + (line[i + 1][1] - line[i][1]) * t,
+        ]
+      }
+      remain -= segLens[i]
+    }
+    return line[line.length - 1]
+  }
+
+  // 通行止め・渋滞・規制レイヤーを最新データで描き直す
   function refreshDynamicLayers() {
     const L = window.L
     const map = mapInstance.current
@@ -274,7 +524,7 @@ export function TrafficApp() {
     for (const j of data.jams) {
       if (j.from_point && j.to_point && showLines) {
         L.polyline(
-          [
+          sectionPolyline(j.from_point, j.to_point, j.from_ic, j.to_ic) || [
             [j.from_point.lat, j.from_point.lon],
             [j.to_point.lat, j.to_point.lon],
           ],
@@ -299,6 +549,79 @@ export function TrafficApp() {
           .addTo(group)
       }
     }
+    // 規制: 区間線（破線）＋種類別アイコン。アイコンは画面上で近いものを
+    // 集約し、件数バッジ付きで出す（全国表示でも埋もれないように）。
+    const zoom = map.getZoom()
+    const cell = zoom < 7 ? 40 : zoom < 10 ? 32 : 26
+    const clusters = new Map<
+      string,
+      { x: number; y: number; items: Restriction[] }
+    >()
+    for (const c of data.restrictions) {
+      const pts = [c.from_point, c.to_point].filter(Boolean) as {
+        lon: number
+        lat: number
+      }[]
+      if (pts.length === 0) continue
+      const kind = restrictionKind(c)
+      const line: [number, number][] | null =
+        pts.length === 2
+          ? sectionPolyline(pts[0], pts[1], c.from_ic, c.to_ic) ||
+            pts.map((p) => [p.lat, p.lon] as [number, number])
+          : null
+      if (line && showLines) {
+        L.polyline(line,
+          {
+            color: RESTRICTION_COLOR[kind],
+            weight: kind === "lane_restriction" ? 5 : 4,
+            opacity: 0.85,
+            dashArray: "7 5",
+          }
+        )
+          .bindPopup(
+            `<b>${normRoad(c.road)} ${RESTRICTION_LABEL[kind]}</b><br>${sectionText(c)}${c.direction ? `（${c.direction}）` : ""}<br>事象：${c.reason || ""}`
+          )
+          .addTo(group)
+      }
+      const mid: [number, number] = line
+        ? polylineMid(line)
+        : [pts[0].lat, pts[0].lon]
+      const pt = map.latLngToContainerPoint(mid)
+      const key = `${Math.floor(pt.x / cell)}:${Math.floor(pt.y / cell)}`
+      const cur = clusters.get(key)
+      if (cur) cur.items.push(c)
+      else clusters.set(key, { x: mid[0], y: mid[1], items: [c] })
+    }
+    for (const { x: lat, y: lon, items } of clusters.values()) {
+      const kind = restrictionKind(items[0])
+      const countBadge =
+        items.length > 1
+          ? `<div style="position:absolute;right:-7px;top:-7px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:#111827;color:#fff;border:1.5px solid #fff;font-size:10px;font-weight:700;line-height:14px;text-align:center">${items.length}</div>`
+          : ""
+      const popup =
+        items.length === 1
+          ? `<b>${normRoad(items[0].road)} ${RESTRICTION_LABEL[kind]}</b><br>${sectionText(items[0])}${items[0].direction ? `（${items[0].direction}）` : ""}<br>事象：${items[0].reason || ""}`
+          : `<b>規制 ${items.length}件</b><br>` +
+            items
+              .slice(0, 8)
+              .map(
+                (c) =>
+                  `${normRoad(c.road)} ${sectionText(c)}（${RESTRICTION_LABEL[restrictionKind(c)]}）`
+              )
+              .join("<br>") +
+            (items.length > 8 ? `<br>ほか${items.length - 8}件（一覧の規制タブへ）` : "")
+      L.marker([lat, lon], {
+        icon: L.divIcon({
+          className: "",
+          html: `<div style="position:relative;width:24px;height:24px">${restrictionSvg(kind)}${countBadge}</div>`,
+          iconSize: [24, 24],
+          iconAnchor: [12, 12],
+        }),
+        zIndexOffset: 500,
+      })
+        .bindPopup(popup)
+        .addTo(group)
+    }
     for (const c of data.closures) {
       const pts = [c.from_point, c.to_point].filter(Boolean) as {
         lon: number
@@ -308,9 +631,11 @@ export function TrafficApp() {
         // ランプ閉鎖（IC入口・出口）は from_ic がなく端点がランプ形状に沿わない
         // ため、線は描かずアイコンのみにする。本線通行止めだけ線を描く。
         const isRamp = !c.from_ic
+        const line: [number, number][] =
+          sectionPolyline(pts[0], pts[1], c.from_ic, c.to_ic) ||
+          pts.map((p) => [p.lat, p.lon] as [number, number])
         if (!isRamp && showLines) {
-          L.polyline(
-            pts.map((p) => [p.lat, p.lon]),
+          L.polyline(line,
             { color: "#dc2626", weight: 6, opacity: 0.95 }
           )
             .bindPopup(
@@ -318,10 +643,9 @@ export function TrafficApp() {
             )
             .addTo(group)
         }
-        const mid: [number, number] = [
-          (pts[0].lat + pts[1].lat) / 2,
-          (pts[0].lon + pts[1].lon) / 2,
-        ]
+        const mid: [number, number] = isRamp
+          ? [(pts[0].lat + pts[1].lat) / 2, (pts[0].lon + pts[1].lon) / 2]
+          : polylineMid(line)
         L.marker(mid, {
           icon: L.divIcon({
             className: "",
@@ -446,7 +770,8 @@ export function TrafficApp() {
           <>
             {checkedAt} 時点で、通行止めは{" "}
             <strong className="text-red-600">{data.closures.length}件</strong>、渋滞は{" "}
-            <strong className="text-orange-600">{data.jams.length}件</strong> です。
+            <strong className="text-orange-600">{data.jams.length}件</strong>、規制は{" "}
+            <strong className="text-sky-700">{data.restrictions.length}件</strong> です。
             拡大するとIC・SA・PAが表示されます。出発前に公式の交通情報を確認してください。
           </>
         ) : (
@@ -487,6 +812,22 @@ export function TrafficApp() {
             <span>
               <span className="mr-1 inline-block size-2.5 rounded-sm bg-violet-600 align-middle" />
               PA
+            </span>
+            <span className="flex items-center gap-1">
+              <RestrictionIcon kind="lane_restriction" />
+              車線規制
+            </span>
+            <span className="flex items-center gap-1">
+              <RestrictionIcon kind="chain_restriction" />
+              チェーン規制
+            </span>
+            <span className="flex items-center gap-1">
+              <RestrictionIcon kind="winter_tire_restriction" />
+              冬用タイヤ規制
+            </span>
+            <span className="flex items-center gap-1">
+              <RestrictionIcon kind="speed_restriction" />
+              速度規制
             </span>
           </div>
           <div className="ml-auto flex gap-2">
@@ -613,9 +954,17 @@ export function TrafficApp() {
                     onClick={() => flyTo(c)}
                     className="flex w-full items-baseline gap-2.5 px-4 py-3 text-left transition-colors hover:bg-slate-50"
                   >
-                    <Badge variant="secondary" className="shrink-0">
-                      {RESTRICTION_LABEL[c.category] || c.info_name || "規制"}
-                    </Badge>
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      <RestrictionIcon kind={restrictionKind(c)} />
+                      <Badge
+                        className="text-white hover:opacity-100"
+                        style={{
+                          backgroundColor: RESTRICTION_COLOR[restrictionKind(c)],
+                        }}
+                      >
+                        {RESTRICTION_LABEL[restrictionKind(c)]}
+                      </Badge>
+                    </span>
                     <span className="min-w-0">
                       <span className="block text-[15px] font-bold text-slate-800">
                         {normRoad(c.road)} {sectionText(c)}
@@ -637,7 +986,7 @@ export function TrafficApp() {
       </Card>
 
       <p className="text-xs leading-relaxed text-slate-500">
-        緑の通常路線は全国〜地方表示のみで、拡大時は背景地図の道路表示に切り替わります。赤の通行止め区間・橙の渋滞区間はIC座標を結んだ直線のため、拡大時（ズーム11以上）は線を消してアイコン・マーカーのみで位置を示します。
+        緑の通常路線は全国〜地方表示のみで、拡大時は背景地図の道路表示に切り替わります。通行止め・渋滞・規制の区間線は隣接ICを経由する折れ線で、拡大時（ズーム11以上）は線を消してアイコン・マーカーのみで位置を示します。規制アイコンは近いものを集約し、数字は件数です。
         通行止め・渋滞・規制の情報はNEXCO各社の公式交通情報（ドラとら／アイハイウェイ）をもとに5分ごとに更新しています（取得：
         {checkedAt || "—"}）。情報は目安です。実際の規制状況は各道路事業者の公式サイトでご確認ください。
         現在地はブラウザ内だけで使い、サーバーへ送信・保存しません。
