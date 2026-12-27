@@ -35,8 +35,6 @@ export const metadata: Metadata = {
     description: DESCRIPTION,
     images: ["/traffic-ogp.png"],
   },
-  // 公開判断（規約面）が済むまで検索エンジンに出さない
-  robots: { index: false, follow: false },
 }
 
 export default function TrafficPage() {
