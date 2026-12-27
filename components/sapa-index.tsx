@@ -72,6 +72,24 @@ export function SapaIndex({
       .filter(({ name }) => !q || name.includes(q))
     return (
       <div className="flex flex-col gap-4">
+        <div>
+          <nav
+            aria-label="パンくず"
+            className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground"
+          >
+            <Link href="/" className="hover:text-primary hover:underline">
+              高速料金計算
+            </Link>
+            <ChevronRight className="size-3.5" />
+            <span aria-current="page">SA・PA一覧</span>
+          </nav>
+          <h1 className="mt-3 border-l-4 border-primary pl-2.5 text-xl font-bold leading-snug text-foreground sm:text-2xl">
+            SA・PA一覧
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            全国{items.length}か所（上下線別）。路線を選んでください。
+          </p>
+        </div>
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -82,10 +100,6 @@ export function SapaIndex({
             className="h-11 bg-white pl-9"
           />
         </div>
-        <p className="text-sm text-muted-foreground">
-          路線を選ぶと、その道のSA・PAをカードで表示します（全{routes.length}
-          路線・{items.length}か所）。
-        </p>
         {shown.length === 0 ? (
           <p className="rounded-md border border-border bg-white px-4 py-3 text-sm text-muted-foreground">
             「{q}」に合う路線がありません。
@@ -123,90 +137,78 @@ export function SapaIndex({
       (direction === null || it[2] === direction),
   )
 
+  const chip = (active: boolean) =>
+    active
+      ? "shrink-0 rounded-full"
+      : "shrink-0 rounded-full bg-white"
+
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-2">
         <Button
           variant="outline"
           size="sm"
-          className="bg-white"
+          className="shrink-0 rounded-full bg-white"
           onClick={() => selectRoute(null)}
         >
           <ArrowLeft data-icon="inline-start" />
-          路線を選び直す
+          路線
         </Button>
-        <h2 className="min-w-0 break-words text-lg font-bold text-foreground">
+        <h2 className="min-w-0 truncate text-[19px] font-extrabold text-foreground">
           {route}
-          <span className="ml-2 text-sm font-semibold text-muted-foreground">
-            {inRoute.length}か所
-          </span>
         </h2>
+        <span
+          className="shrink-0 text-sm text-muted-foreground"
+          aria-live="polite"
+        >
+          {list.length}か所
+        </span>
       </div>
 
       <div
         className="flex gap-1.5 overflow-x-auto pb-1"
         role="group"
-        aria-label="設備で絞り込み"
+        aria-label="絞り込み"
       >
+        {directions.length > 1 && (
+          <>
+            <Button
+              size="sm"
+              variant={direction === null ? "default" : "outline"}
+              aria-pressed={direction === null}
+              className={chip(direction === null)}
+              onClick={() => setDirection(null)}
+            >
+              両方向
+            </Button>
+            {directions.map((d) => (
+              <Button
+                key={d}
+                size="sm"
+                variant={direction === d ? "default" : "outline"}
+                aria-pressed={direction === d}
+                className={chip(direction === d)}
+                onClick={() => setDirection(d)}
+              >
+                {d}
+              </Button>
+            ))}
+            <span className="my-1 w-px shrink-0 bg-border" aria-hidden />
+          </>
+        )}
         {SAPA_INDEX_FACILITIES.map((label, i) => (
           <Button
             key={label}
             size="sm"
             variant={facility === i ? "default" : "outline"}
             aria-pressed={facility === i}
-            className={
-              facility === i ? "shrink-0 rounded-full" : "shrink-0 rounded-full bg-white"
-            }
+            className={chip(facility === i)}
             onClick={() => setFacility(facility === i ? null : i)}
           >
             {label}
           </Button>
         ))}
       </div>
-
-      {directions.length > 1 && (
-        <div
-          className="flex gap-1.5 overflow-x-auto pb-1"
-          role="group"
-          aria-label="方向で絞り込み"
-        >
-          <Button
-            size="sm"
-            variant={direction === null ? "default" : "outline"}
-            aria-pressed={direction === null}
-            className={
-              direction === null
-                ? "shrink-0 rounded-full"
-                : "shrink-0 rounded-full bg-white"
-            }
-            onClick={() => setDirection(null)}
-          >
-            両方向
-          </Button>
-          {directions.map((d) => (
-            <Button
-              key={d}
-              size="sm"
-              variant={direction === d ? "default" : "outline"}
-              aria-pressed={direction === d}
-              className={
-                direction === d
-                  ? "shrink-0 rounded-full"
-                  : "shrink-0 rounded-full bg-white"
-              }
-              onClick={() => setDirection(d)}
-            >
-              {d}
-            </Button>
-          ))}
-        </div>
-      )}
-
-      <p className="text-sm text-muted-foreground" aria-live="polite">
-        {list.length}か所
-        {facility !== null && `（${SAPA_INDEX_FACILITIES[facility]}あり）`}
-        {direction && `（${direction}）`}
-      </p>
 
       {list.length === 0 ? (
         <p className="rounded-md border border-border bg-white px-4 py-3 text-sm text-muted-foreground">
@@ -216,36 +218,48 @@ export function SapaIndex({
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {list.map(([slug, name, dir, , parking, shops, mask]) => (
             <Link key={slug} href={`/sapa/${slug}/`} className="min-w-0">
-              <Card className="h-full py-0 transition-colors hover:border-primary">
-                <CardContent className="flex flex-col gap-1.5 px-4 py-3">
-                  <span className="break-words font-bold text-foreground [overflow-wrap:anywhere]">
-                    {name}
-                    {dir && (
-                      <span className="ml-1 text-sm font-semibold text-muted-foreground">
-                        （{dir}）
+              <Card className="h-full rounded-xl py-0 transition-colors hover:border-primary">
+                <CardContent className="flex flex-col gap-1.5 px-3.5 py-3">
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 break-words text-[17px] font-extrabold text-foreground [overflow-wrap:anywhere]">
+                      {name}
+                      {dir && (
+                        <span className="ml-1.5 text-[13px] font-bold text-primary">
+                          {dir}
+                        </span>
+                      )}
+                    </span>
+                    {parking !== null ? (
+                      <span className="shrink-0 text-[15px] font-extrabold tabular-nums text-foreground">
+                        {parking.toLocaleString()}
+                        <span className="text-xs font-normal text-muted-foreground">
+                          台
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        駐車台数不明
                       </span>
                     )}
                   </span>
-                  <span className="text-sm text-muted-foreground">
-                    {parking !== null
-                      ? `駐車${parking.toLocaleString()}台`
-                      : "駐車台数不明"}
-                    {" ・ "}
-                    {shops > 0 ? `店舗・施設${shops}件` : "店舗情報なし"}
-                  </span>
-                  {mask !== 0 && (
-                    <span className="flex flex-wrap gap-1 pt-0.5">
+                  {(mask !== 0 || shops > 0) && (
+                    <span className="flex flex-wrap items-center gap-1">
                       {SAPA_INDEX_FACILITIES.map(
                         (label, i) =>
                           (mask & (1 << i)) !== 0 && (
                             <Badge
                               key={label}
-                              variant="outline"
-                              className="border-primary font-bold text-primary"
+                              variant="secondary"
+                              className="border-0 bg-primary/10 text-[11px] font-bold text-primary"
                             >
                               {label}
                             </Badge>
                           ),
+                      )}
+                      {shops > 0 && (
+                        <span className="ml-auto text-xs text-muted-foreground">
+                          店舗{shops}件
+                        </span>
                       )}
                     </span>
                   )}
