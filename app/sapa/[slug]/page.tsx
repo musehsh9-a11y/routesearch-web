@@ -81,7 +81,7 @@ export default async function SapaPage({
         <div>
           <nav
             aria-label="パンくず"
-            className="flex flex-wrap items-center gap-1 text-xs text-slate-500"
+            className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground"
           >
             <Link href="/" className="hover:text-primary hover:underline">
               高速料金計算
@@ -91,7 +91,12 @@ export default async function SapaPage({
               SA・PA
             </Link>
             <ChevronRight className="size-3.5" />
-            <span>{s.route}</span>
+            <Link
+              href={`/sapa/?route=${encodeURIComponent(s.route)}`}
+              className="break-words hover:text-primary hover:underline [overflow-wrap:anywhere]"
+            >
+              {s.route}
+            </Link>
             <ChevronRight className="size-3.5" />
             <span aria-current="page">{sapaTitle(s)}</span>
           </nav>

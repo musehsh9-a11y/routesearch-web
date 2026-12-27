@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { ArrowLeft, ChevronRight, Search } from "lucide-react"
+import { ChevronRight, Search } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -144,16 +144,27 @@ export function SapaIndex({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          className="shrink-0 rounded-full bg-white"
+      <nav
+        aria-label="パンくず"
+        className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground"
+      >
+        <Link href="/" className="hover:text-primary hover:underline">
+          高速料金計算
+        </Link>
+        <ChevronRight className="size-3.5" />
+        <button
+          type="button"
+          className="hover:text-primary hover:underline"
           onClick={() => selectRoute(null)}
         >
-          <ArrowLeft data-icon="inline-start" />
-          路線
-        </Button>
+          SA・PA
+        </button>
+        <ChevronRight className="size-3.5" />
+        <span aria-current="page" className="break-words [overflow-wrap:anywhere]">
+          {route}
+        </span>
+      </nav>
+      <div className="flex items-center gap-2">
         <h2 className="min-w-0 truncate text-[19px] font-extrabold text-foreground">
           {route}
         </h2>
