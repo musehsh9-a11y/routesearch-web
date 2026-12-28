@@ -617,8 +617,6 @@ export function TrafficApp() {
   const [appMode, setAppMode] = useState(false)
   const [watches, setWatches] = useState<AppWatch[]>([])
   const watchesRef = useRef<AppWatch[]>([])
-  // appモード: 一覧をスクロールし始めたら地図を小さく縮めて残す
-  const [mapShrunk, setMapShrunk] = useState(false)
   // SA・PA詳細シート（appモードのみ）。データは初回タップ時に遅延取得する
   const [sapaDetail, setSapaDetail] = useState<SapaDetailFull | null>(null)
   const [sapaDetailState, setSapaDetailState] = useState<
@@ -699,24 +697,18 @@ export function TrafficApp() {
     return () => clearInterval(t)
   }, [])
 
-  // appモード: スクロール量で地図の縮小・復帰を切り替える（ヒステリシス付き）
+  // appモードは固定レイアウト（地図は固定高さ、一覧だけ内部スクロール）。
+  // モード切替で地図の高さが変わる時だけ、描画後にLeafletへ再計算させる。
+  // スクロール連動で高さを変えるとタイルが白く抜けて壊れるため行わない。
   useEffect(() => {
     if (!appMode) return
-    const onScroll = () => {
-      const y = window.scrollY
-      setMapShrunk((prev) => (prev ? y > 40 : y > 140))
-    }
-    onScroll()
-    window.addEventListener("scroll", onScroll, { passive: true })
-    return () => window.removeEventListener("scroll", onScroll)
-  }, [appMode])
-
-  // 地図の高さが変わったらLeafletに再計算させる
-  useEffect(() => {
-    if (!appMode) return
-    const t = setTimeout(() => mapInstance.current?.invalidateSize(), 320)
-    return () => clearTimeout(t)
-  }, [appMode, mapShrunk])
+    const raf = requestAnimationFrame(() => {
+      mapInstance.current?.invalidateSize()
+      refreshLabels()
+    })
+    return () => cancelAnimationFrame(raf)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appMode, mode])
 
   // SA・PAポップアップの「詳細を見る」（appモード）から詳細シートを開く。
   // LeafletポップアップはReact外のDOMなので、クリックを委譲で受ける。
@@ -1561,7 +1553,11 @@ export function TrafficApp() {
     : null
 
   return (
-    <div className="flex flex-col gap-4">
+    <div
+      className={
+        appMode ? "flex h-full min-h-0 flex-col gap-3" : "flex flex-col gap-4"
+      }
+    >
       {error && (
         <Alert variant="destructive">
           <AlertTriangle className="size-4" />
@@ -1572,15 +1568,17 @@ export function TrafficApp() {
         </Alert>
       )}
 
-      {/* appモードでは切替と地図を上部に固定し、一覧だけ下でスクロールさせる */}
+      {/* appモード: 切替と地図は固定高さで上部に置き、一覧だけ内部スクロール */}
       <div
         className={
           appMode
-            ? "sticky top-0 z-[1100] -mt-3 flex flex-col gap-2 bg-background pb-2 pt-3"
+            ? `flex flex-col gap-2 ${
+                mode === "sapa" ? "min-h-0 flex-1" : "shrink-0"
+              }`
             : "contents"
         }
       >
-      <div className="flex flex-col gap-2">
+      <div className="flex shrink-0 flex-col gap-2">
         <ToggleGroup
           value={[mode]}
           onValueChange={(v: string[]) => {
@@ -1628,8 +1626,16 @@ export function TrafficApp() {
         )}
       </div>
 
-      <Card className="overflow-hidden py-0">
-        <CardContent className="relative p-0">
+      <Card
+        className={`overflow-hidden py-0 ${
+          appMode && mode === "sapa" ? "min-h-0 flex-1" : ""
+        }`}
+      >
+        <CardContent
+          className={`relative p-0 ${
+            appMode && mode === "sapa" ? "h-full" : ""
+          }`}
+        >
           <div className="absolute right-3 top-3 z-[1000] flex gap-2">
           <div className="relative">
             <Button
@@ -1708,8 +1714,8 @@ export function TrafficApp() {
           </div>
           <div
             ref={mapRef}
-            className={`traffic-map h-[62vh] min-h-[420px] w-full transition-[height] duration-300 ${
-              appMode && mapShrunk ? "is-shrunk" : ""
+            className={`traffic-map h-[62vh] min-h-[420px] w-full ${
+              appMode && mode === "sapa" ? "is-fill" : ""
             }`}
           />
         </CardContent>
@@ -1717,8 +1723,12 @@ export function TrafficApp() {
       </div>
 
       {mode === "traffic" && (
-      <Card className="overflow-hidden py-0">
-        <CardHeader className="flex flex-row flex-wrap items-center gap-3 border-b border-border px-4 py-3">
+      <Card
+        className={`overflow-hidden py-0 ${
+          appMode ? "flex min-h-0 flex-1 flex-col gap-0" : ""
+        }`}
+      >
+        <CardHeader className="flex shrink-0 flex-row flex-wrap items-center gap-3 border-b border-border px-4 py-3">
           <Tabs value={tab} onValueChange={setTab}>
             <TabsList>
               <TabsTrigger value="closures">
@@ -1737,7 +1747,13 @@ export function TrafficApp() {
             更新
           </Button>
         </CardHeader>
-        <CardContent className="p-0">
+        <CardContent
+          className={
+            appMode
+              ? "min-h-0 flex-1 overflow-y-auto overscroll-contain p-0 pb-24 [-webkit-overflow-scrolling:touch]"
+              : "p-0"
+          }
+        >
           {!data ? (
             <div className="flex flex-col gap-2 p-4">
               <Skeleton className="h-5 w-2/3" />
@@ -1847,7 +1863,7 @@ export function TrafficApp() {
       )}
 
       {appMode ? (
-        <p className="text-xs text-muted-foreground">
+        <p className="shrink-0 text-xs text-muted-foreground">
           取得：{checkedAt || "—"}（5分ごとに更新）
         </p>
       ) : (

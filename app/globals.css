@@ -131,15 +131,21 @@
 html[data-app-mode="1"] .app-mode-hide {
   display: none;
 }
+/* appモードは1画面固定レイアウト: ページ自体はスクロールさせず、
+   地図は固定高さ、一覧だけ内部スクロールさせる。
+   スクロール連動で地図高さを変えるとLeafletタイルが白く抜けるため行わない */
 html[data-app-mode="1"] .traffic-main {
+  height: 100svh;
   max-width: none;
-  padding: 0.75rem 0.75rem 5rem;
+  overflow: hidden;
+  padding: 0.75rem;
 }
 html[data-app-mode="1"] .traffic-map {
-  height: 56svh;
+  height: 44svh;
+  min-height: 300px;
 }
-/* 一覧スクロール中は地図を小さく縮めて上部に残す */
-html[data-app-mode="1"] .traffic-map.is-shrunk {
-  height: 26svh;
-  min-height: 200px;
+/* SA・PAモードは一覧がないため地図を残り全部に広げる */
+html[data-app-mode="1"] .traffic-map.is-fill {
+  height: 100%;
+  min-height: 0;
 }
