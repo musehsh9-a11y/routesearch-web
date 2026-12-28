@@ -138,3 +138,8 @@ html[data-app-mode="1"] .traffic-main {
 html[data-app-mode="1"] .traffic-map {
   height: 56svh;
 }
+/* 一覧スクロール中は地図を小さく縮めて上部に残す */
+html[data-app-mode="1"] .traffic-map.is-shrunk {
+  height: 26svh;
+  min-height: 200px;
+}

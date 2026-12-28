@@ -324,6 +324,32 @@ function SapaDetailSheet({
   state: "idle" | "loading" | "error"
   onClose: () => void
 }) {
+  // シート表示中は背後のページをスクロールさせない（iOS WebViewで
+  // シートをスワイプすると背後が動く不具合の対策）。閉じたら位置を戻す。
+  useEffect(() => {
+    const scrollY = window.scrollY
+    const body = document.body
+    const prev = {
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+      overflow: body.style.overflow,
+    }
+    body.style.position = "fixed"
+    body.style.top = `-${scrollY}px`
+    body.style.left = "0"
+    body.style.right = "0"
+    body.style.overflow = "hidden"
+    return () => {
+      body.style.position = prev.position
+      body.style.top = prev.top
+      body.style.left = prev.left
+      body.style.right = prev.right
+      body.style.overflow = prev.overflow
+      window.scrollTo(0, scrollY)
+    }
+  }, [])
   const badges = detail
     ? SAPA_DETAIL_FACILITIES.flatMap((b) => {
         const v = detail.facilities[b.key]
@@ -392,14 +418,18 @@ function SapaDetailSheet({
     : []
 
   return (
-    <div className="fixed inset-0 z-[2000]" role="dialog" aria-modal="true">
+    <div
+      className="fixed inset-0 z-[2000] overscroll-contain"
+      role="dialog"
+      aria-modal="true"
+    >
       <button
         type="button"
         aria-label="詳細を閉じる"
-        className="absolute inset-0 bg-foreground/40"
+        className="absolute inset-0 touch-none bg-foreground/40"
         onClick={onClose}
       />
-      <div className="absolute inset-x-0 bottom-0 max-h-[85svh] overflow-y-auto rounded-t-2xl bg-muted shadow-xl">
+      <div className="absolute inset-x-0 bottom-0 max-h-[85svh] touch-pan-y overflow-y-auto overscroll-contain rounded-t-2xl bg-muted shadow-xl [-webkit-overflow-scrolling:touch]">
         {/* 下部はネイティブ側のフローティングボタンと重ならないよう余白を取る */}
         <div className="mx-auto flex max-w-3xl flex-col gap-4 px-4 pb-28 pt-4">
           <div className="flex items-start justify-between gap-3">
@@ -586,6 +616,9 @@ export function TrafficApp() {
   // アプリ埋め込みモードと、ネイティブ側の通知登録状態
   const [appMode, setAppMode] = useState(false)
   const [watches, setWatches] = useState<AppWatch[]>([])
+  const watchesRef = useRef<AppWatch[]>([])
+  // appモード: 一覧をスクロールし始めたら地図を小さく縮めて残す
+  const [mapShrunk, setMapShrunk] = useState(false)
   // SA・PA詳細シート（appモードのみ）。データは初回タップ時に遅延取得する
   const [sapaDetail, setSapaDetail] = useState<SapaDetailFull | null>(null)
   const [sapaDetailState, setSapaDetailState] = useState<
@@ -666,11 +699,59 @@ export function TrafficApp() {
     return () => clearInterval(t)
   }, [])
 
+  // appモード: スクロール量で地図の縮小・復帰を切り替える（ヒステリシス付き）
+  useEffect(() => {
+    if (!appMode) return
+    const onScroll = () => {
+      const y = window.scrollY
+      setMapShrunk((prev) => (prev ? y > 40 : y > 140))
+    }
+    onScroll()
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [appMode])
+
+  // 地図の高さが変わったらLeafletに再計算させる
+  useEffect(() => {
+    if (!appMode) return
+    const t = setTimeout(() => mapInstance.current?.invalidateSize(), 320)
+    return () => clearTimeout(t)
+  }, [appMode, mapShrunk])
+
   // SA・PAポップアップの「詳細を見る」（appモード）から詳細シートを開く。
   // LeafletポップアップはReact外のDOMなので、クリックを委譲で受ける。
   useEffect(() => {
     if (!appMode) return
     const onClick = async (e: MouseEvent) => {
+      // 地図ポップアップの「解除後通知」ボタン（React外DOMのため委譲）
+      const watchEl = (e.target as HTMLElement).closest<HTMLElement>(
+        "[data-watch-road]"
+      )
+      if (watchEl) {
+        const road = watchEl.dataset.watchRoad || ""
+        const fromIc = watchEl.dataset.watchFrom || ""
+        const toIc = watchEl.dataset.watchTo || ""
+        window.webkit?.messageHandlers?.kosokuApp?.postMessage({
+          type: "toggleWatch",
+          road,
+          fromIc,
+          toIc,
+        })
+        // ネイティブからの確定状態が返るまで、表示だけ先に切り替える
+        const key = `${road}|${fromIc}|${toIc}`
+        const exists = watchesRef.current.some(
+          (w) => `${w.road}|${w.fromIc}|${w.toIc}` === key
+        )
+        const next = exists
+          ? watchesRef.current.filter(
+              (w) => `${w.road}|${w.fromIc}|${w.toIc}` !== key
+            )
+          : [...watchesRef.current, { road, fromIc, toIc }]
+        watchesRef.current = next
+        setWatches(next)
+        watchEl.textContent = exists ? "解除後通知" : "解除後通知 登録済み"
+        return
+      }
       const el = (e.target as HTMLElement).closest<HTMLElement>(
         "[data-sapa-detail]"
       )
@@ -1007,6 +1088,31 @@ export function TrafficApp() {
     return line[line.length - 1]
   }
 
+  // 地図ポップアップ用の「解除後通知」ボタン（appモードのみ）。
+  // クリックは委譲ハンドラで受けて toggleWatch ブリッジへ送る。
+  function watchPopupButton(c: {
+    road: string
+    from_ic?: string | null
+    to_ic?: string | null
+  }): string {
+    if (!isAppMode()) return ""
+    const road = normRoad(c.road)
+    const fromIc = normIc(c.from_ic)
+    const toIc = normIc(c.to_ic)
+    const watched = watchesRef.current.some(
+      (w) =>
+        `${normRoad(w.road)}|${normIc(w.fromIc)}|${normIc(w.toIc)}` ===
+        `${road}|${fromIc}|${toIc}`
+    )
+    return (
+      `<br><button type="button" data-watch-road="${escapeHtml(road)}" ` +
+      `data-watch-from="${escapeHtml(fromIc)}" data-watch-to="${escapeHtml(toIc)}" ` +
+      `style="margin-top:6px;padding:6px 14px;border:0;border-radius:8px;` +
+      `background:var(--primary);color:var(--primary-foreground);font-weight:700;font-size:13px">` +
+      `${watched ? "解除後通知 登録済み" : "解除後通知"}</button>`
+    )
+  }
+
   // 通行止め・渋滞・規制レイヤーを最新データで描き直す
   function refreshDynamicLayers() {
     const L = window.L
@@ -1073,7 +1179,7 @@ export function TrafficApp() {
             [j.from_point.lat, j.from_point.lon],
             [j.to_point.lat, j.to_point.lon],
           ]
-        const jamPopup = `<b>${normRoad(j.road)} 渋滞</b><br>${normIc(j.head_point_name || j.to_ic)}付近 ${j.distance_km ?? ""}km`
+        const jamPopup = `<b>${normRoad(j.road)} 渋滞</b><br>${normIc(j.head_point_name || j.to_ic)}付近 ${j.distance_km ?? ""}km${watchPopupButton(j)}`
         addSectionLine(
           jamLine,
           { color: "#f97316", weight: lineWeight(6), opacity: 0.95 },
@@ -1100,7 +1206,7 @@ export function TrafficApp() {
           fillOpacity: 1,
         })
           .bindPopup(
-            `<b>${normRoad(j.road)} 渋滞</b><br>${normIc(j.head_point_name || j.to_ic)}付近 ${j.distance_km ?? ""}km`
+            `<b>${normRoad(j.road)} 渋滞</b><br>${normIc(j.head_point_name || j.to_ic)}付近 ${j.distance_km ?? ""}km${watchPopupButton(j)}`
           )
           .addTo(group)
       }
@@ -1134,7 +1240,7 @@ export function TrafficApp() {
             opacity: 0.9,
             dashArray: "7 5",
           },
-          `<b>${normRoad(c.road)} ${RESTRICTION_LABEL[kind]}</b><br>${sectionText(c)}${c.direction ? `（${c.direction}）` : ""}<br>事象：${c.reason || ""}`
+          `<b>${normRoad(c.road)} ${RESTRICTION_LABEL[kind]}</b><br>${sectionText(c)}${c.direction ? `（${c.direction}）` : ""}<br>事象：${c.reason || ""}${watchPopupButton(c)}`
         )
       }
       const mid: [number, number] = line
@@ -1150,13 +1256,13 @@ export function TrafficApp() {
       const kind = restrictionKind(items[0])
       const popup =
         items.length === 1
-          ? `<b>${normRoad(items[0].road)} ${RESTRICTION_LABEL[kind]}</b><br>${sectionText(items[0])}${items[0].direction ? `（${items[0].direction}）` : ""}<br>事象：${items[0].reason || ""}`
+          ? `<b>${normRoad(items[0].road)} ${RESTRICTION_LABEL[kind]}</b><br>${sectionText(items[0])}${items[0].direction ? `（${items[0].direction}）` : ""}<br>事象：${items[0].reason || ""}${watchPopupButton(items[0])}`
           : `<b>規制 ${items.length}件</b><br>` +
             items
               .slice(0, 8)
               .map(
                 (c) =>
-                  `${normRoad(c.road)} ${sectionText(c)}（${RESTRICTION_LABEL[restrictionKind(c)]}）`
+                  `${normRoad(c.road)} ${sectionText(c)}（${RESTRICTION_LABEL[restrictionKind(c)]}）${watchPopupButton(c)}`
               )
               .join("<br>") +
             (items.length > 8 ? `<br>ほか${items.length - 8}件（一覧の規制タブへ）` : "")
@@ -1188,7 +1294,7 @@ export function TrafficApp() {
           addSectionLine(
             line,
             { color: "#dc2626", weight: lineWeight(6), opacity: 0.95 },
-            `<b>${normRoad(c.road)} 通行止め</b><br>${sectionText(c)}<br>事象：${c.reason || ""}`
+            `<b>${normRoad(c.road)} 通行止め</b><br>${sectionText(c)}<br>事象：${c.reason || ""}${watchPopupButton(c)}`
           )
         }
         const mid: [number, number] = isRamp
@@ -1203,7 +1309,7 @@ export function TrafficApp() {
           }),
         })
           .bindPopup(
-            `<b>${normRoad(c.road)} 通行止め</b><br>${sectionText(c)}<br>事象：${c.reason || ""}`
+            `<b>${normRoad(c.road)} 通行止め</b><br>${sectionText(c)}<br>事象：${c.reason || ""}${watchPopupButton(c)}`
           )
           .addTo(group)
       } else if (pts.length === 1) {
@@ -1214,7 +1320,7 @@ export function TrafficApp() {
           fillColor: "#dc2626",
           fillOpacity: 1,
         })
-          .bindPopup(`<b>${normRoad(c.road)} 通行止め</b><br>${sectionText(c)}`)
+          .bindPopup(`<b>${normRoad(c.road)} 通行止め</b><br>${sectionText(c)}${watchPopupButton(c)}`)
           .addTo(group)
       }
     }
@@ -1226,6 +1332,12 @@ export function TrafficApp() {
     refreshDynamicLayers()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data])
+
+  // ポップアップ生成（React外）から参照するためrefにも保持する。
+  // ここで描き直すと開いているポップアップが閉じるため、同期のみ。
+  useEffect(() => {
+    watchesRef.current = watches
+  }, [watches])
 
   // IC・SA/PAマーカーとラベル（ズームで出し分け、表示範囲内のみ。
   // ラベルは画面上の矩形が重なるものを間引いて読める状態を保つ）
@@ -1438,7 +1550,9 @@ export function TrafficApp() {
     const p = c.from_point || c.to_point
     if (map && p) {
       map.flyTo([p.lat, p.lon], Math.max(map.getZoom(), 10))
-      mapRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })
+      // appモードは地図が上部固定で常に見えるため、ページを動かさない
+      if (!appMode)
+        mapRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })
     }
   }
 
@@ -1458,6 +1572,14 @@ export function TrafficApp() {
         </Alert>
       )}
 
+      {/* appモードでは切替と地図を上部に固定し、一覧だけ下でスクロールさせる */}
+      <div
+        className={
+          appMode
+            ? "sticky top-0 z-[1100] -mt-3 flex flex-col gap-2 bg-background pb-2 pt-3"
+            : "contents"
+        }
+      >
       <div className="flex flex-col gap-2">
         <ToggleGroup
           value={[mode]}
@@ -1584,9 +1706,15 @@ export function TrafficApp() {
               現在地
             </Button>
           </div>
-          <div ref={mapRef} className="traffic-map h-[62vh] min-h-[420px] w-full" />
+          <div
+            ref={mapRef}
+            className={`traffic-map h-[62vh] min-h-[420px] w-full transition-[height] duration-300 ${
+              appMode && mapShrunk ? "is-shrunk" : ""
+            }`}
+          />
         </CardContent>
       </Card>
+      </div>
 
       {mode === "traffic" && (
       <Card className="overflow-hidden py-0">
