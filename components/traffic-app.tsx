@@ -1714,6 +1714,11 @@ export function TrafficApp() {
       </Card>
       )}
 
+      {appMode ? (
+        <p className="text-xs text-muted-foreground">
+          取得：{checkedAt || "—"}（5分ごとに更新）
+        </p>
+      ) : (
       <p className="text-xs leading-relaxed text-muted-foreground">
         緑の通常路線は全国〜地方表示のみで、拡大時は背景地図の道路表示に切り替わります。通行止め・渋滞・規制の区間線は隣接ICを経由する折れ線で、拡大時も白い縁取り付きで表示し、両端の丸印で区間の範囲を示します。規制アイコンは近いものを集約しています。
         通行止め・渋滞・規制の情報はNEXCO各社の公式交通情報（ドラとら／アイハイウェイ）をもとに5分ごとに更新しています（取得：
@@ -1722,6 +1727,7 @@ export function TrafficApp() {
         IC座標：RouteSearchノードデータ。SA・PA座標：OpenStreetMapとの名称照合（909件表示）。SA・PAの設備・駐車台数・給油営業時間は各事業者の公式情報（2026-12-26確認）で、上下線で設備が異なる場合があります。
         背景地図：© OpenStreetMap contributors。
       </p>
+      )}
 
       {appMode && (sapaDetail || sapaDetailState !== "idle") && (
         <SapaDetailSheet
