@@ -7,7 +7,7 @@
 // 路線・IC・SA/PAの静的データ: /traffic-map-data.json（RouteSearchノード＋OSM照合）。
 
 import { useEffect, useRef, useState } from "react"
-import { AlertTriangle, Info, LocateFixed, RefreshCw, X } from "lucide-react"
+import { AlertTriangle, Bell, BellRing, Info, LocateFixed, RefreshCw, X } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -101,7 +101,7 @@ function sapaPopup(name: string, detail: SapaDetail | null): string {
   ].filter(Boolean)
   if (parking.length > 0) lines.push(`駐車 ${parking.join("・")}`)
   if (gasHours) lines.push(`給油 ${escapeHtml(gasHours)}`)
-  if (detailPath && detailPath.startsWith("/sapa/")) {
+  if (detailPath && detailPath.startsWith("/sapa/") && !isAppMode()) {
     lines.push(
       `<a href="${escapeHtml(encodeURI(detailPath))}">詳細を見る</a>`
     )
@@ -109,12 +109,27 @@ function sapaPopup(name: string, detail: SapaDetail | null): string {
   return lines.join("<br>")
 }
 
+type AppWatch = { road: string; fromIc: string; toIc: string }
+
 declare global {
   interface Window {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     L?: any
+    // アプリ埋め込み時のネイティブブリッジ（WKWebView）
+    webkit?: {
+      messageHandlers?: {
+        kosokuApp?: { postMessage: (msg: unknown) => void }
+      }
+    }
+    // ネイティブ側から登録済み区間を受け取る
+    __kosokuSetWatches?: (watches: AppWatch[]) => void
   }
 }
+
+// アプリ埋め込み（?app=1）かどうか。詳細リンク等の出し分けに使う。
+const isAppMode = () =>
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).get("app") === "1"
 
 let leafletPromise: Promise<void> | null = null
 function loadLeaflet(): Promise<void> {
@@ -246,6 +261,9 @@ export function TrafficApp() {
   // 地図モード: 初期は交通。パラメータ付き（X投稿の区間ズーム等）でも交通で開く
   const [mode, setMode] = useState<"traffic" | "sapa">("traffic")
   const [sapaFilter, setSapaFilter] = useState<number | null>(null)
+  // アプリ埋め込みモードと、ネイティブ側の通知登録状態
+  const [appMode, setAppMode] = useState(false)
+  const [watches, setWatches] = useState<AppWatch[]>([])
   const modeRef = useRef<"traffic" | "sapa">("traffic")
   const sapaFilterRef = useRef<number | null>(null)
 
@@ -294,6 +312,14 @@ export function TrafficApp() {
   useEffect(() => {
     // URLパラメータ（投稿リンクのズーム先・タブ）を先に読む
     const q = new URLSearchParams(window.location.search)
+    if (q.get("app") === "1") {
+      setAppMode(true)
+      document.documentElement.dataset.appMode = "1"
+      window.__kosokuSetWatches = (list) => setWatches(list ?? [])
+      window.webkit?.messageHandlers?.kosokuApp?.postMessage({
+        type: "ready",
+      })
+    }
     const tabParam = q.get("tab")
     if (tabParam === "closures" || tabParam === "jams" || tabParam === "restrictions")
       setTab(tabParam)
@@ -1002,6 +1028,40 @@ export function TrafficApp() {
     map._labelLayer = group
   }
 
+  // 通知登録（アプリ埋め込み時のみ）。登録・解除はネイティブ側が持ち、
+  // 結果は __kosokuSetWatches で返ってくる。
+  const watchKey = (c: Closure) =>
+    `${normRoad(c.road)}|${normIc(c.from_ic)}|${normIc(c.to_ic)}`
+  const isWatched = (c: Closure) =>
+    watches.some(
+      (w) => `${normRoad(w.road)}|${normIc(w.fromIc)}|${normIc(w.toIc)}` === watchKey(c)
+    )
+  const toggleWatch = (c: Closure) => {
+    window.webkit?.messageHandlers?.kosokuApp?.postMessage({
+      type: "toggleWatch",
+      road: normRoad(c.road),
+      fromIc: normIc(c.from_ic),
+      toIc: normIc(c.to_ic),
+    })
+  }
+  const watchButton = (c: Closure) =>
+    appMode ? (
+      <button
+        type="button"
+        aria-label={isWatched(c) ? "通知登録を解除" : "この区間を通知登録"}
+        onClick={() => toggleWatch(c)}
+        className={`shrink-0 rounded-md p-2 ${
+          isWatched(c) ? "text-[#14532d]" : "text-slate-400"
+        }`}
+      >
+        {isWatched(c) ? (
+          <BellRing className="size-5" />
+        ) : (
+          <Bell className="size-5" />
+        )}
+      </button>
+    ) : null
+
   const switchMode = (next: "traffic" | "sapa") => {
     modeRef.current = next
     setMode(next)
@@ -1165,7 +1225,7 @@ export function TrafficApp() {
               現在地
             </Button>
           </div>
-          <div ref={mapRef} className="h-[62vh] min-h-[420px] w-full" />
+          <div ref={mapRef} className="traffic-map h-[62vh] min-h-[420px] w-full" />
         </CardContent>
       </Card>
 
@@ -1200,11 +1260,11 @@ export function TrafficApp() {
           ) : tab === "closures" ? (
             <ul className="divide-y divide-slate-100">
               {data.closures.map((c, i) => (
-                <li key={i}>
+                <li key={i} className="flex items-center">
                   <button
                     type="button"
                     onClick={() => flyTo(c)}
-                    className="flex w-full items-baseline gap-2.5 px-4 py-3 text-left transition-colors hover:bg-slate-50"
+                    className="flex min-w-0 flex-1 items-baseline gap-2.5 px-4 py-3 text-left transition-colors hover:bg-slate-50"
                   >
                     <Badge variant="destructive" className="shrink-0">
                       通行止め
@@ -1219,6 +1279,7 @@ export function TrafficApp() {
                       )}
                     </span>
                   </button>
+                  {watchButton(c)}
                 </li>
               ))}
               {data.closures.length === 0 && (
@@ -1259,11 +1320,11 @@ export function TrafficApp() {
           ) : (
             <ul className="divide-y divide-slate-100">
               {data.restrictions.map((c, i) => (
-                <li key={i}>
+                <li key={i} className="flex items-center">
                   <button
                     type="button"
                     onClick={() => flyTo(c)}
-                    className="flex w-full items-baseline gap-2.5 px-4 py-3 text-left transition-colors hover:bg-slate-50"
+                    className="flex min-w-0 flex-1 items-baseline gap-2.5 px-4 py-3 text-left transition-colors hover:bg-slate-50"
                   >
                     <span className="flex shrink-0 items-center gap-1.5">
                       <RestrictionIcon kind={restrictionKind(c)} />
@@ -1286,6 +1347,7 @@ export function TrafficApp() {
                       )}
                     </span>
                   </button>
+                  {watchButton(c)}
                 </li>
               ))}
               {data.restrictions.length === 0 && (

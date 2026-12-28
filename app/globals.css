@@ -127,3 +127,14 @@
     @apply font-sans;
     }
 }
+/* 高速道路情報マップアプリ埋め込み（/traffic/?app=1）: Web用ナビを隠し全幅表示 */
+html[data-app-mode="1"] .app-mode-hide {
+  display: none;
+}
+html[data-app-mode="1"] .traffic-main {
+  max-width: none;
+  padding: 0.75rem 0.75rem 5rem;
+}
+html[data-app-mode="1"] .traffic-map {
+  height: 56svh;
+}

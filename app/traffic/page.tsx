@@ -38,11 +38,16 @@ export const metadata: Metadata = {
 export default function TrafficPage() {
   return (
     <div className="min-h-svh bg-[#f7f8fa]">
-      <SiteHeader showAppBanner={false} />
-      <main className="mx-auto flex max-w-5xl flex-col gap-4 px-4 pb-12 pt-3">
+      {/* アプリ埋め込み（?app=1）ではヘッダー・フッターを隠す */}
+      <div className="app-mode-hide">
+        <SiteHeader showAppBanner={false} />
+      </div>
+      <main className="traffic-main mx-auto flex max-w-5xl flex-col gap-4 px-4 pb-12 pt-3">
         <TrafficApp />
       </main>
-      <SiteFooter />
+      <div className="app-mode-hide">
+        <SiteFooter />
+      </div>
     </div>
   )
 }
