@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
 const API_URL = "https://kosoku-traffic-watch.musehsh9.workers.dev/api/traffic"
 
@@ -132,7 +133,7 @@ function sapaPopup(name: string, detail: SapaDetail | null): string {
       lines.push(
         `<button type="button" data-sapa-detail="${escapeHtml(slug)}" ` +
           `style="margin-top:6px;padding:6px 14px;border:0;border-radius:8px;` +
-          `background:#14532d;color:#fff;font-weight:700;font-size:13px">` +
+          `background:var(--primary);color:var(--primary-foreground);font-weight:700;font-size:13px">` +
           `詳細を見る</button>`
       )
     } else {
@@ -391,30 +392,30 @@ function SapaDetailSheet({
       <button
         type="button"
         aria-label="詳細を閉じる"
-        className="absolute inset-0 bg-black/40"
+        className="absolute inset-0 bg-foreground/40"
         onClick={onClose}
       />
-      <div className="absolute inset-x-0 bottom-0 max-h-[85svh] overflow-y-auto rounded-t-2xl bg-[#f7f8fa] shadow-xl">
+      <div className="absolute inset-x-0 bottom-0 max-h-[85svh] overflow-y-auto rounded-t-2xl bg-muted shadow-xl">
         {/* 下部はネイティブ側のフローティングボタンと重ならないよう余白を取る */}
         <div className="mx-auto flex max-w-3xl flex-col gap-4 px-4 pb-28 pt-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               {detail && (
-                <p className="text-[13px] text-slate-500">
+                <p className="text-[13px] text-muted-foreground">
                   {detail.route}
                   {detail.direction && !detail.route.includes(detail.direction)
                     ? `（${detail.direction}）`
                     : ""}
                 </p>
               )}
-              <h2 className="text-[22px] font-extrabold leading-tight text-slate-900">
+              <h2 className="text-[22px] font-extrabold leading-tight text-foreground">
                 {detail ? detail.name : "SA・PA詳細"}
               </h2>
             </div>
             <button
               type="button"
               aria-label="閉じる"
-              className="shrink-0 rounded-full bg-white p-2 text-slate-600 shadow"
+              className="shrink-0 rounded-full bg-card p-2 text-muted-foreground shadow"
               onClick={onClose}
             >
               <X className="size-5" />
@@ -429,7 +430,7 @@ function SapaDetailSheet({
             </div>
           )}
           {state === "error" && (
-            <p className="rounded-md border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+            <p className="rounded-md border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
               詳細を取得できませんでした。通信状態を確認して、もう一度お試しください。
             </p>
           )}
@@ -437,30 +438,30 @@ function SapaDetailSheet({
           {detail && state === "idle" && (
             <>
               <div className="grid grid-cols-3 gap-2">
-                <div className="rounded-xl border border-slate-200 bg-white px-2 py-3 text-center">
-                  <span className="block text-[20px] font-extrabold tabular-nums text-slate-900">
+                <div className="rounded-xl border border-border bg-card px-2 py-3 text-center">
+                  <span className="block text-[20px] font-extrabold tabular-nums text-foreground">
                     {parkingTotal != null ? `${parkingTotal}台` : "—"}
                   </span>
-                  <span className="block text-[11px] leading-tight text-slate-500">
+                  <span className="block text-[11px] leading-tight text-muted-foreground">
                     駐車
                     {detail.parking.large != null || detail.parking.small != null
                       ? `（大型${detail.parking.large ?? "—"}・小型${detail.parking.small ?? "—"}）`
                       : ""}
                   </span>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-white px-2 py-3 text-center">
-                  <span className="block text-[20px] font-extrabold tabular-nums text-slate-900">
+                <div className="rounded-xl border border-border bg-card px-2 py-3 text-center">
+                  <span className="block text-[20px] font-extrabold tabular-nums text-foreground">
                     {detail.shops.length}件
                   </span>
-                  <span className="block text-[11px] leading-tight text-slate-500">
+                  <span className="block text-[11px] leading-tight text-muted-foreground">
                     店舗・施設
                   </span>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-white px-2 py-3 text-center">
-                  <span className="block text-[20px] font-extrabold text-slate-900">
+                <div className="rounded-xl border border-border bg-card px-2 py-3 text-center">
+                  <span className="block text-[20px] font-extrabold text-foreground">
                     {h24.length > 0 ? "24時間" : "—"}
                   </span>
-                  <span className="block text-[11px] leading-tight text-slate-500">
+                  <span className="block text-[11px] leading-tight text-muted-foreground">
                     {h24.length > 0 ? h24.join("・") : "24時間営業なし"}
                   </span>
                 </div>
@@ -473,8 +474,8 @@ function SapaDetailSheet({
                       key={b.label}
                       className={
                         b.on
-                          ? "rounded-full border-[1.5px] border-[#14532d] bg-white px-3 py-1 text-[13px] font-bold text-[#14532d]"
-                          : "rounded-full border border-slate-200 bg-white px-3 py-1 text-[13px] text-slate-400 line-through"
+                          ? "rounded-full border-[1.5px] border-primary bg-card px-3 py-1 text-[13px] font-bold text-primary"
+                          : "rounded-full border border-border bg-card px-3 py-1 text-[13px] text-muted-foreground line-through"
                       }
                     >
                       {b.label}
@@ -485,10 +486,10 @@ function SapaDetailSheet({
 
               {rows.length > 0 && (
                 <section aria-label="基本情報">
-                  <h3 className="mb-2 text-[15px] font-bold text-slate-800">
+                  <h3 className="mb-2 text-[15px] font-bold text-foreground">
                     基本情報
                   </h3>
-                  <div className="rounded-md border border-slate-200 bg-white px-4">
+                  <div className="rounded-md border border-border bg-card px-4">
                     <table className="w-full border-collapse text-sm">
                       <tbody>
                         {rows.map(([label, value], i) => (
@@ -496,23 +497,23 @@ function SapaDetailSheet({
                             key={label}
                             className={
                               i < rows.length - 1
-                                ? "border-b border-slate-100"
+                                ? "border-b border-border"
                                 : ""
                             }
                           >
                             <th
                               scope="row"
-                              className="w-28 py-2.5 pr-3 text-left align-top font-bold text-slate-800"
+                              className="w-28 py-2.5 pr-3 text-left align-top font-bold text-foreground"
                             >
                               {label}
                             </th>
-                            <td className="py-2.5 text-slate-700">{value}</td>
+                            <td className="py-2.5 text-foreground">{value}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                     設備は公式情報に基づきます。公式に項目がない設備は表示していません。営業時間は変更される場合があります。
                   </p>
                 </section>
@@ -520,24 +521,24 @@ function SapaDetailSheet({
 
               {detail.shops.length > 0 && (
                 <section aria-label="店舗と営業時間">
-                  <h3 className="mb-2 text-[15px] font-bold text-slate-800">
+                  <h3 className="mb-2 text-[15px] font-bold text-foreground">
                     店舗と営業時間
                   </h3>
-                  <ul className="divide-y divide-slate-100 rounded-md border border-slate-200 bg-white px-4">
+                  <ul className="divide-y divide-border rounded-md border border-border bg-card px-4">
                     {detail.shops.map(([name, category, hours], i) => (
                       <li key={i} className="flex items-baseline gap-2 py-2.5">
                         <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-bold text-slate-800">
+                          <span className="block text-sm font-bold text-foreground">
                             {name}
                           </span>
                           {category && (
-                            <span className="block text-xs text-slate-500">
+                            <span className="block text-xs text-muted-foreground">
                               {category}
                             </span>
                           )}
                         </span>
                         {hours && (
-                          <span className="shrink-0 text-sm tabular-nums text-slate-700">
+                          <span className="shrink-0 text-sm tabular-nums text-foreground">
                             {hours}
                           </span>
                         )}
@@ -549,10 +550,10 @@ function SapaDetailSheet({
 
               {(neighborText || aroundSapa.length > 0) && (
                 <section aria-label="隣のSA・PA">
-                  <h3 className="mb-2 text-[15px] font-bold text-slate-800">
+                  <h3 className="mb-2 text-[15px] font-bold text-foreground">
                     隣のSA・PA（{detail.route}）
                   </h3>
-                  <div className="rounded-md border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
+                  <div className="rounded-md border border-border bg-card px-4 py-3 text-sm text-foreground">
                     {neighborText && <p>{neighborText}</p>}
                     {aroundSapa.length > 0 && (
                       <p className={neighborText ? "mt-1.5" : ""}>
@@ -1404,7 +1405,7 @@ export function TrafficApp() {
         aria-label={isWatched(c) ? "通知登録を解除" : "この区間を通知登録"}
         onClick={() => toggleWatch(c)}
         className={`shrink-0 rounded-md p-2 ${
-          isWatched(c) ? "text-[#14532d]" : "text-slate-400"
+          isWatched(c) ? "text-primary" : "text-muted-foreground"
         }`}
       >
         {isWatched(c) ? (
@@ -1454,49 +1455,50 @@ export function TrafficApp() {
       )}
 
       <div className="flex flex-col gap-2">
-        <div
-          role="tablist"
+        <ToggleGroup
+          value={[mode]}
+          onValueChange={(v: string[]) => {
+            if (v[0] === "traffic" || v[0] === "sapa") switchMode(v[0])
+          }}
+          spacing={1}
           aria-label="地図モード"
-          className="grid grid-cols-2 gap-1 rounded-lg bg-slate-200/70 p-1"
+          className="grid w-full grid-cols-2 rounded-lg bg-muted p-1"
         >
-          <Button
-            role="tab"
-            aria-selected={mode === "traffic"}
-            variant={mode === "traffic" ? "default" : "ghost"}
-            className={mode === "traffic" ? "bg-[#14532d] text-white hover:bg-[#14532d]/90" : ""}
-            onClick={() => switchMode("traffic")}
+          <ToggleGroupItem
+            value="traffic"
+            className="w-full data-[pressed]:bg-primary data-[pressed]:font-bold data-[pressed]:text-primary-foreground data-[pressed]:hover:bg-primary/90 data-[pressed]:hover:text-primary-foreground"
           >
             交通
-          </Button>
-          <Button
-            role="tab"
-            aria-selected={mode === "sapa"}
-            variant={mode === "sapa" ? "default" : "ghost"}
-            className={mode === "sapa" ? "bg-[#14532d] text-white hover:bg-[#14532d]/90" : ""}
-            onClick={() => switchMode("sapa")}
+          </ToggleGroupItem>
+          <ToggleGroupItem
+            value="sapa"
+            className="w-full data-[pressed]:bg-primary data-[pressed]:font-bold data-[pressed]:text-primary-foreground data-[pressed]:hover:bg-primary/90 data-[pressed]:hover:text-primary-foreground"
           >
             SA・PA
-          </Button>
-        </div>
+          </ToggleGroupItem>
+        </ToggleGroup>
         {mode === "sapa" && (
-          <div className="flex gap-1.5 overflow-x-auto pb-1">
+          <ToggleGroup
+            value={sapaFilter != null ? [String(sapaFilter)] : []}
+            onValueChange={(v: string[]) =>
+              toggleSapaFilter(v[0] != null ? Number(v[0]) : (sapaFilter ?? 0))
+            }
+            spacing={1}
+            aria-label="設備で絞り込み"
+            className="w-full justify-start overflow-x-auto pb-1"
+          >
             {SAPA_FILTERS.map((label, bit) => (
-              <Button
+              <ToggleGroupItem
                 key={label}
+                value={String(bit)}
+                variant="outline"
                 size="sm"
-                variant={sapaFilter === bit ? "default" : "outline"}
-                aria-pressed={sapaFilter === bit}
-                className={
-                  sapaFilter === bit
-                    ? "shrink-0 rounded-full bg-violet-600 text-white hover:bg-violet-600/90"
-                    : "shrink-0 rounded-full bg-white"
-                }
-                onClick={() => toggleSapaFilter(bit)}
+                className="shrink-0 rounded-full bg-card data-[pressed]:border-primary data-[pressed]:bg-primary data-[pressed]:font-bold data-[pressed]:text-primary-foreground data-[pressed]:hover:bg-primary/90 data-[pressed]:hover:text-primary-foreground"
               >
                 {label}
-              </Button>
+              </ToggleGroupItem>
             ))}
-          </div>
+          </ToggleGroup>
         )}
       </div>
 
@@ -1507,7 +1509,7 @@ export function TrafficApp() {
             <Button
               variant="outline"
               size="sm"
-              className="bg-white shadow"
+              className="bg-card shadow"
               aria-expanded={legendOpen}
               onClick={() => setLegendOpen((v) => !v)}
             >
@@ -1515,19 +1517,19 @@ export function TrafficApp() {
               凡例
             </Button>
             {legendOpen && (
-              <div className="absolute right-0 top-full z-[1000] mt-2 w-56 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
+              <div className="absolute right-0 top-full z-[1000] mt-2 w-56 rounded-lg border border-border bg-card p-3 shadow-lg">
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-sm font-bold text-[#0f2a52]">アイコンの説明</span>
+                  <span className="text-sm font-bold text-foreground">アイコンの説明</span>
                   <button
                     type="button"
                     aria-label="閉じる"
-                    className="rounded p-1 text-slate-500 hover:bg-slate-100"
+                    className="rounded p-1 text-muted-foreground hover:bg-muted"
                     onClick={() => setLegendOpen(false)}
                   >
                     <X className="size-4" />
                   </button>
                 </div>
-                <ul className="flex flex-col gap-2 text-sm text-slate-700">
+                <ul className="flex flex-col gap-2 text-sm text-foreground">
                   <li className="flex items-center gap-2">
                     <span className="inline-block h-1 w-6 rounded bg-[#2e9e4f]" />
                     通常路線
@@ -1571,7 +1573,7 @@ export function TrafficApp() {
             <Button
               variant="outline"
               size="sm"
-              className="bg-white shadow"
+              className="bg-card shadow"
               onClick={() => locateCurrentPosition(true)}
             >
               <LocateFixed className="size-4" />
@@ -1584,7 +1586,7 @@ export function TrafficApp() {
 
       {mode === "traffic" && (
       <Card className="overflow-hidden py-0">
-        <CardHeader className="flex flex-row flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-3">
+        <CardHeader className="flex flex-row flex-wrap items-center gap-3 border-b border-border px-4 py-3">
           <Tabs value={tab} onValueChange={setTab}>
             <TabsList>
               <TabsTrigger value="closures">
@@ -1611,24 +1613,24 @@ export function TrafficApp() {
               <Skeleton className="h-5 w-3/5" />
             </div>
           ) : tab === "closures" ? (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-border">
               {data.closures.map((c, i) => (
                 <li key={i} className="flex items-center">
                   <button
                     type="button"
                     onClick={() => flyTo(c)}
-                    className="flex min-w-0 flex-1 items-baseline gap-2.5 px-4 py-3 text-left transition-colors hover:bg-slate-50"
+                    className="flex min-w-0 flex-1 items-baseline gap-2.5 px-4 py-3 text-left transition-colors hover:bg-muted"
                   >
                     <Badge variant="destructive" className="shrink-0">
                       通行止め
                     </Badge>
                     <span className="min-w-0">
-                      <span className="block text-[15px] font-bold text-slate-800">
+                      <span className="block text-[15px] font-bold text-foreground">
                         {normRoad(c.road)} {sectionText(c)}
                         {c.direction ? `（${c.direction}）` : ""}
                       </span>
                       {c.reason && (
-                        <span className="block text-sm text-slate-500">事象：{c.reason}</span>
+                        <span className="block text-sm text-muted-foreground">事象：{c.reason}</span>
                       )}
                     </span>
                   </button>
@@ -1636,29 +1638,29 @@ export function TrafficApp() {
                 </li>
               ))}
               {data.closures.length === 0 && (
-                <li className="px-4 py-6 text-sm text-slate-500">
+                <li className="px-4 py-6 text-sm text-muted-foreground">
                   現在、通行止めはありません。
                 </li>
               )}
             </ul>
           ) : tab === "jams" ? (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-border">
               {data.jams.map((j, i) => (
                 <li key={i}>
                   <button
                     type="button"
                     onClick={() => flyTo(j)}
-                    className="flex w-full items-baseline gap-2.5 px-4 py-3 text-left transition-colors hover:bg-slate-50"
+                    className="flex w-full items-baseline gap-2.5 px-4 py-3 text-left transition-colors hover:bg-muted"
                   >
                     <Badge className="shrink-0 bg-orange-500 text-white hover:bg-orange-500">
                       渋滞
                     </Badge>
                     <span className="min-w-0">
-                      <span className="block text-[15px] font-bold text-slate-800">
+                      <span className="block text-[15px] font-bold text-foreground">
                         {normRoad(j.road)} {normIc(j.head_point_name || j.to_ic)}付近
                         {j.direction ? `（${j.direction}）` : ""}
                       </span>
-                      <span className="block text-sm text-slate-500">
+                      <span className="block text-sm text-muted-foreground">
                         {j.distance_km != null ? `${j.distance_km}km` : ""}
                         {j.reason ? `　事象：${j.reason}` : ""}
                       </span>
@@ -1667,17 +1669,17 @@ export function TrafficApp() {
                 </li>
               ))}
               {data.jams.length === 0 && (
-                <li className="px-4 py-6 text-sm text-slate-500">現在、渋滞情報はありません。</li>
+                <li className="px-4 py-6 text-sm text-muted-foreground">現在、渋滞情報はありません。</li>
               )}
             </ul>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-border">
               {data.restrictions.map((c, i) => (
                 <li key={i} className="flex items-center">
                   <button
                     type="button"
                     onClick={() => flyTo(c)}
-                    className="flex min-w-0 flex-1 items-baseline gap-2.5 px-4 py-3 text-left transition-colors hover:bg-slate-50"
+                    className="flex min-w-0 flex-1 items-baseline gap-2.5 px-4 py-3 text-left transition-colors hover:bg-muted"
                   >
                     <span className="flex shrink-0 items-center gap-1.5">
                       <RestrictionIcon kind={restrictionKind(c)} />
@@ -1691,12 +1693,12 @@ export function TrafficApp() {
                       </Badge>
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-[15px] font-bold text-slate-800">
+                      <span className="block text-[15px] font-bold text-foreground">
                         {normRoad(c.road)} {sectionText(c)}
                         {c.direction ? `（${c.direction}）` : ""}
                       </span>
                       {c.reason && (
-                        <span className="block text-sm text-slate-500">事象：{c.reason}</span>
+                        <span className="block text-sm text-muted-foreground">事象：{c.reason}</span>
                       )}
                     </span>
                   </button>
@@ -1704,7 +1706,7 @@ export function TrafficApp() {
                 </li>
               ))}
               {data.restrictions.length === 0 && (
-                <li className="px-4 py-6 text-sm text-slate-500">現在、規制情報はありません。</li>
+                <li className="px-4 py-6 text-sm text-muted-foreground">現在、規制情報はありません。</li>
               )}
             </ul>
           )}
@@ -1712,7 +1714,7 @@ export function TrafficApp() {
       </Card>
       )}
 
-      <p className="text-xs leading-relaxed text-slate-500">
+      <p className="text-xs leading-relaxed text-muted-foreground">
         緑の通常路線は全国〜地方表示のみで、拡大時は背景地図の道路表示に切り替わります。通行止め・渋滞・規制の区間線は隣接ICを経由する折れ線で、拡大時も白い縁取り付きで表示し、両端の丸印で区間の範囲を示します。規制アイコンは近いものを集約しています。
         通行止め・渋滞・規制の情報はNEXCO各社の公式交通情報（ドラとら／アイハイウェイ）をもとに5分ごとに更新しています（取得：
         {checkedAt || "—"}）。情報は目安です。実際の規制状況は各道路事業者の公式サイトでご確認ください。

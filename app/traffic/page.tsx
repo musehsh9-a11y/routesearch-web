@@ -37,7 +37,7 @@ export const metadata: Metadata = {
 
 export default function TrafficPage() {
   return (
-    <div className="min-h-svh bg-[#f7f8fa]">
+    <div className="min-h-svh bg-muted/50">
       {/* アプリ埋め込み（?app=1）ではヘッダー・フッターを隠す */}
       <div className="app-mode-hide">
         <SiteHeader showAppBanner={false} />
