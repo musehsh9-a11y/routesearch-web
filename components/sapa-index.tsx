@@ -9,6 +9,10 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 
+// 施設名の表示用略記（検索は正式名のまま）
+const sapaShortName = (name: string) =>
+  name.replaceAll("サービスエリア", "SA").replaceAll("パーキングエリア", "PA")
+
 // 主要6設備（地図のSA・PAモードと同じ並び）。maskのビット順と対応。
 export const SAPA_INDEX_FACILITIES = [
   "給油",
@@ -233,7 +237,7 @@ export function SapaIndex({
                 <CardContent className="flex flex-col gap-1.5 px-3.5 py-3">
                   <span className="flex items-baseline justify-between gap-3">
                     <span className="min-w-0 break-words text-[17px] font-extrabold text-foreground [overflow-wrap:anywhere]">
-                      {name}
+                      {sapaShortName(name)}
                       {dir && (
                         <span className="ml-1.5 text-[13px] font-bold text-primary">
                           {dir}

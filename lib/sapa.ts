@@ -51,6 +51,10 @@ export type Sapa = {
 export const sapaList = sapaData as unknown as Sapa[]
 export const sapaBySlug = new Map(sapaList.map((s) => [s.slug, s]))
 
+// 施設名の表示用略記（データの正式名は変えない）
+export const sapaShortName = (name: string) =>
+  name.replaceAll("サービスエリア", "SA").replaceAll("パーキングエリア", "PA")
+
 export const sapaTitle = (s: Sapa) =>
   s.direction ? `${s.name}（${s.direction}）` : s.name
 

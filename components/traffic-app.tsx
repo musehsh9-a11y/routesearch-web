@@ -103,6 +103,10 @@ const SAPA_FACILITIES = [
 // フィルタチップ（先頭6設備）。風呂・ランドリーは不明データが多いため入れない
 const SAPA_FILTERS = SAPA_FACILITIES.slice(0, 6)
 
+// 施設名の表示用略記（データの正式名は変えない）
+const sapaShortName = (name: string) =>
+  name.replaceAll("サービスエリア", "SA").replaceAll("パーキングエリア", "PA")
+
 const escapeHtml = (s: string) =>
   s
     .replaceAll("&", "&amp;")
@@ -111,11 +115,11 @@ const escapeHtml = (s: string) =>
     .replaceAll('"', "&quot;")
 
 function sapaPopup(name: string, detail: SapaDetail | null): string {
-  if (!detail) return `<b>${escapeHtml(name)}</b>`
+  if (!detail) return `<b>${escapeHtml(sapaShortName(name))}</b>`
   const [route, mask, parkingLarge, parkingSmall, gasHours, detailPath] =
     detail
   const facilities = SAPA_FACILITIES.filter((_, i) => mask & (1 << i))
-  const lines = [`<b>${escapeHtml(name)}</b>`]
+  const lines = [`<b>${escapeHtml(sapaShortName(name))}</b>`]
   if (route) lines.push(escapeHtml(route))
   if (facilities.length > 0) lines.push(facilities.join("・"))
   const parking = [
@@ -374,15 +378,15 @@ function SapaDetailSheet({
       rows.push(["確認日", `${detail.checked_date}（公式情報）`])
   }
   const neighborText = detail
-    ? detail.neighbors.filter(Boolean).join(" ／ ")
+    ? detail.neighbors.filter(Boolean).map((n) => sapaShortName(n as string)).join(" ／ ")
     : ""
   const aroundSapa = detail
     ? [
         ...(detail.prev_sapa ?? []).map(
-          (x) => `${x.name}${x.km != null ? `（${x.km}km）` : ""}`
+          (x) => `${sapaShortName(x.name)}${x.km != null ? `（${x.km}km）` : ""}`
         ),
         ...(detail.next_sapa ?? []).map(
-          (x) => `${x.name}${x.km != null ? `（${x.km}km）` : ""}`
+          (x) => `${sapaShortName(x.name)}${x.km != null ? `（${x.km}km）` : ""}`
         ),
       ]
     : []
@@ -409,7 +413,7 @@ function SapaDetailSheet({
                 </p>
               )}
               <h2 className="text-[22px] font-extrabold leading-tight text-foreground">
-                {detail ? detail.name : "SA・PA詳細"}
+                {detail ? sapaShortName(detail.name) : "SA・PA詳細"}
               </h2>
             </div>
             <button
@@ -1296,8 +1300,8 @@ export function TrafficApp() {
             })
               .bindPopup(sapaPopup(name, detail), { autoPan: false })
               .addTo(group)
-            if (zoom >= 11 && tryPlaceLabel(lat, lon, name)) {
-              L.marker([lat, lon], { icon: labelIcon(name, color) })
+            if (zoom >= 11 && tryPlaceLabel(lat, lon, sapaShortName(name))) {
+              L.marker([lat, lon], { icon: labelIcon(sapaShortName(name), color) })
                 .bindPopup(sapaPopup(name, detail), { autoPan: false })
                 .addTo(group)
             }
@@ -1340,9 +1344,9 @@ export function TrafficApp() {
         .bindPopup(sapaPopup(name, detail), { autoPan: false })
         .addTo(group)
       // 引いたズームでは点中心、寄せたらラベル。非該当は薄く出す
-      if (zoom >= 9 && tryPlaceLabel(lat, lon, name)) {
+      if (zoom >= 9 && tryPlaceLabel(lat, lon, sapaShortName(name))) {
         L.marker([lat, lon], {
-          icon: labelIcon(name, color, hit ? 1 : 0.35),
+          icon: labelIcon(sapaShortName(name), color, hit ? 1 : 0.35),
         })
           .bindPopup(sapaPopup(name, detail), { autoPan: false })
           .addTo(group)

@@ -10,6 +10,7 @@ import {
   sapaBySlug,
   sapaList,
   sapaNeighbors,
+  sapaShortName,
   sapaTitle,
   type Sapa,
 } from "@/lib/sapa"
@@ -109,7 +110,7 @@ export default async function SapaPage({
                 : ""}
             </p>
             <h1 className="mt-1 text-[28px] font-extrabold leading-tight">
-              {s.name}
+              {sapaShortName(s.name)}
             </h1>
             {(prev || next) && (
               <>
@@ -130,7 +131,7 @@ export default async function SapaPage({
                 <div className="relative mx-1 h-4 text-[11px] opacity-90">
                   {prev && (
                     <span className="absolute left-[4%] max-w-[38%] -translate-x-1/2 truncate">
-                      {prev.name}
+                      {sapaShortName(prev.name)}
                     </span>
                   )}
                   <span
@@ -139,11 +140,11 @@ export default async function SapaPage({
                       left: prev && next ? "50%" : prev ? "96%" : "4%",
                     }}
                   >
-                    {s.name}
+                    {sapaShortName(s.name)}
                   </span>
                   {next && (
                     <span className="absolute left-[96%] max-w-[38%] -translate-x-1/2 truncate">
-                      {next.name}
+                      {sapaShortName(next.name)}
                     </span>
                   )}
                 </div>
@@ -307,7 +308,7 @@ export default async function SapaPage({
                     隣の{prev.type}
                     {prev.direction ? `（${prev.direction}）` : ""}
                   </span>
-                  <span className="font-bold text-primary">{prev.name}</span>
+                  <span className="font-bold text-primary">{sapaShortName(prev.name)}</span>
                 </Link>
               ) : (
                 <div />
@@ -321,7 +322,7 @@ export default async function SapaPage({
                     隣の{next.type}
                     {next.direction ? `（${next.direction}）` : ""}
                   </span>
-                  <span className="font-bold text-primary">{next.name}</span>
+                  <span className="font-bold text-primary">{sapaShortName(next.name)}</span>
                 </Link>
               )}
             </div>
@@ -335,7 +336,7 @@ export default async function SapaPage({
           >
             {nearestIc
               ? `最寄りIC（${nearestIc.name}${nearestIc.km != null ? `・${nearestIc.km}km` : ""}）から料金を調べる`
-              : `${s.name}付近のICから料金を調べる`}
+              : `${sapaShortName(s.name)}付近のICから料金を調べる`}
           </Link>
           <p className="text-center text-xs text-slate-500">
             <Link href="/traffic/" className="font-bold text-primary hover:underline">
