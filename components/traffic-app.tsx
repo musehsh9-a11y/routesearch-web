@@ -59,6 +59,28 @@ type SapaDetail = [
   string | null,
 ]
 type SapaEntry = [number, number, string, string, SapaDetail | null]
+// アプリ内詳細シート用（生成: scripts/gen-sapa-detail.py、元は data/sapa.json）。
+// ポップアップの「詳細を見る」で遅延取得する。記載がない項目は null / 空。
+type SapaDetailFull = {
+  name: string
+  type: string
+  route: string
+  direction: string | null
+  prefecture: string
+  address: string
+  operator: string
+  checked_date: string
+  facilities: Record<string, boolean | string | null>
+  fees: Record<string, string | number | null>
+  parking: { large: number | null; small: number | null }
+  prev_ic: { name: string | null; km: number | null }
+  next_ic: { name: string | null; km: number | null }
+  shops: [string | null, string | null, string | null][]
+  neighbors: [string | null, string | null]
+  prev_sapa?: { route: string; name: string; km: number | null }[]
+  next_sapa?: { route: string; name: string; km: number | null }[]
+  facility_hours?: Record<string, string | null>
+}
 type MapData = {
   network: { features: { geometry: { coordinates: [number, number][][] } }[] }
   nodes: [number, number, string][]
@@ -101,13 +123,46 @@ function sapaPopup(name: string, detail: SapaDetail | null): string {
   ].filter(Boolean)
   if (parking.length > 0) lines.push(`駐車 ${parking.join("・")}`)
   if (gasHours) lines.push(`給油 ${escapeHtml(gasHours)}`)
-  if (detailPath && detailPath.startsWith("/sapa/") && !isAppMode()) {
-    lines.push(
-      `<a href="${escapeHtml(encodeURI(detailPath))}">詳細を見る</a>`
-    )
+  if (detailPath && detailPath.startsWith("/sapa/")) {
+    if (isAppMode()) {
+      // アプリ内ではWebの詳細ページへ遷移させず、詳細シートを開く
+      const slug = decodeURIComponent(
+        detailPath.replace(/^\/sapa\//, "").replace(/\/$/, "")
+      )
+      lines.push(
+        `<button type="button" data-sapa-detail="${escapeHtml(slug)}" ` +
+          `style="margin-top:6px;padding:6px 14px;border:0;border-radius:8px;` +
+          `background:#14532d;color:#fff;font-weight:700;font-size:13px">` +
+          `詳細を見る</button>`
+      )
+    } else {
+      lines.push(
+        `<a href="${escapeHtml(encodeURI(detailPath))}">詳細を見る</a>`
+      )
+    }
   }
   return lines.join("<br>")
 }
+
+// 詳細シートの設備バッジ。key6 は false のとき「なし」も出す（詳細ページと同じ扱い）。
+// 風呂・ランドリーは true のときだけ出す（不明が多いため）。
+const SAPA_DETAIL_FACILITIES: { key: string; label: string; key6?: boolean }[] = [
+  { key: "fuel", label: "給油", key6: true },
+  { key: "ev", label: "EV充電", key6: true },
+  { key: "shower", label: "シャワー", key6: true },
+  { key: "food24h", label: "24時間食事", key6: true },
+  { key: "dog_run", label: "ドッグラン", key6: true },
+  { key: "lodging", label: "宿泊", key6: true },
+  { key: "convenience", label: "コンビニ" },
+  { key: "food_court", label: "フードコート" },
+  { key: "restaurant", label: "レストラン" },
+  { key: "shop", label: "売店" },
+  { key: "shop24h", label: "24時間売店" },
+  { key: "bath", label: "風呂" },
+  { key: "laundry", label: "ランドリー" },
+  { key: "baby_room", label: "ベビールーム" },
+  { key: "toilet", label: "トイレ" },
+]
 
 type AppWatch = { road: string; fromIc: string; toIc: string }
 
@@ -253,6 +308,268 @@ function RestrictionIcon({ kind }: { kind: RestrictionKind }) {
   )
 }
 
+// SA・PA詳細シート（appモード専用）。Webの詳細ページと同じ公式情報の事実のみ。
+// 記載がない項目は出さない。
+function SapaDetailSheet({
+  detail,
+  state,
+  onClose,
+}: {
+  detail: SapaDetailFull | null
+  state: "idle" | "loading" | "error"
+  onClose: () => void
+}) {
+  const badges = detail
+    ? SAPA_DETAIL_FACILITIES.flatMap((b) => {
+        const v = detail.facilities[b.key]
+        if (v === true) return [{ label: b.label, on: true }]
+        if (v === false && b.key6) return [{ label: `${b.label}なし`, on: false }]
+        return []
+      })
+    : []
+  const parkingTotal =
+    detail && (detail.parking.large != null || detail.parking.small != null)
+      ? (detail.parking.large ?? 0) + (detail.parking.small ?? 0)
+      : null
+  const h24 = detail
+    ? [
+        typeof detail.facilities.gas_station_hours === "string" &&
+        detail.facilities.gas_station_hours.includes("24時間")
+          ? "給油"
+          : null,
+        detail.facilities.food24h ? "食事" : null,
+        detail.facilities.shop24h ? "売店" : null,
+      ].filter(Boolean)
+    : []
+  const icText = detail
+    ? [detail.prev_ic, detail.next_ic]
+        .filter((x) => x.name)
+        .map((x) => `${x.name}${x.km != null ? `（${x.km}km）` : ""}`)
+        .join(" ／ ")
+    : ""
+  const rows: [string, string][] = []
+  if (detail) {
+    if (detail.address || detail.prefecture)
+      rows.push(["所在地", detail.address || detail.prefecture])
+    if (parkingTotal != null)
+      rows.push([
+        "駐車台数",
+        `大型${detail.parking.large ?? "—"}台／小型${detail.parking.small ?? "—"}台`,
+      ])
+    if (detail.facilities.fuel && detail.facilities.gas_station_hours)
+      rows.push(["給油", String(detail.facilities.gas_station_hours)])
+    if (detail.fees.shower != null)
+      rows.push(["シャワー料金", String(detail.fees.shower)])
+    if (detail.facility_hours?.shower)
+      rows.push(["シャワー営業時間", detail.facility_hours.shower])
+    if (detail.fees.bath != null) rows.push(["風呂料金", String(detail.fees.bath)])
+    if (detail.facility_hours?.bath)
+      rows.push(["風呂営業時間", detail.facility_hours.bath])
+    if (detail.fees.lodging != null)
+      rows.push(["宿泊料金", String(detail.fees.lodging)])
+    if (icText) rows.push(["前後のIC", icText])
+    if (detail.operator) rows.push(["運営", detail.operator])
+    if (detail.checked_date)
+      rows.push(["確認日", `${detail.checked_date}（公式情報）`])
+  }
+  const neighborText = detail
+    ? detail.neighbors.filter(Boolean).join(" ／ ")
+    : ""
+  const aroundSapa = detail
+    ? [
+        ...(detail.prev_sapa ?? []).map(
+          (x) => `${x.name}${x.km != null ? `（${x.km}km）` : ""}`
+        ),
+        ...(detail.next_sapa ?? []).map(
+          (x) => `${x.name}${x.km != null ? `（${x.km}km）` : ""}`
+        ),
+      ]
+    : []
+
+  return (
+    <div className="fixed inset-0 z-[2000]" role="dialog" aria-modal="true">
+      <button
+        type="button"
+        aria-label="詳細を閉じる"
+        className="absolute inset-0 bg-black/40"
+        onClick={onClose}
+      />
+      <div className="absolute inset-x-0 bottom-0 max-h-[85svh] overflow-y-auto rounded-t-2xl bg-[#f7f8fa] shadow-xl">
+        {/* 下部はネイティブ側のフローティングボタンと重ならないよう余白を取る */}
+        <div className="mx-auto flex max-w-3xl flex-col gap-4 px-4 pb-28 pt-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              {detail && (
+                <p className="text-[13px] text-slate-500">
+                  {detail.route}
+                  {detail.direction && !detail.route.includes(detail.direction)
+                    ? `（${detail.direction}）`
+                    : ""}
+                </p>
+              )}
+              <h2 className="text-[22px] font-extrabold leading-tight text-slate-900">
+                {detail ? detail.name : "SA・PA詳細"}
+              </h2>
+            </div>
+            <button
+              type="button"
+              aria-label="閉じる"
+              className="shrink-0 rounded-full bg-white p-2 text-slate-600 shadow"
+              onClick={onClose}
+            >
+              <X className="size-5" />
+            </button>
+          </div>
+
+          {state === "loading" && (
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-5 w-2/3" />
+              <Skeleton className="h-5 w-1/2" />
+              <Skeleton className="h-5 w-3/5" />
+            </div>
+          )}
+          {state === "error" && (
+            <p className="rounded-md border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+              詳細を取得できませんでした。通信状態を確認して、もう一度お試しください。
+            </p>
+          )}
+
+          {detail && state === "idle" && (
+            <>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="rounded-xl border border-slate-200 bg-white px-2 py-3 text-center">
+                  <span className="block text-[20px] font-extrabold tabular-nums text-slate-900">
+                    {parkingTotal != null ? `${parkingTotal}台` : "—"}
+                  </span>
+                  <span className="block text-[11px] leading-tight text-slate-500">
+                    駐車
+                    {detail.parking.large != null || detail.parking.small != null
+                      ? `（大型${detail.parking.large ?? "—"}・小型${detail.parking.small ?? "—"}）`
+                      : ""}
+                  </span>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-white px-2 py-3 text-center">
+                  <span className="block text-[20px] font-extrabold tabular-nums text-slate-900">
+                    {detail.shops.length}件
+                  </span>
+                  <span className="block text-[11px] leading-tight text-slate-500">
+                    店舗・施設
+                  </span>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-white px-2 py-3 text-center">
+                  <span className="block text-[20px] font-extrabold text-slate-900">
+                    {h24.length > 0 ? "24時間" : "—"}
+                  </span>
+                  <span className="block text-[11px] leading-tight text-slate-500">
+                    {h24.length > 0 ? h24.join("・") : "24時間営業なし"}
+                  </span>
+                </div>
+              </div>
+
+              {badges.length > 0 && (
+                <div className="flex flex-wrap gap-1.5" aria-label="設備">
+                  {badges.map((b) => (
+                    <span
+                      key={b.label}
+                      className={
+                        b.on
+                          ? "rounded-full border-[1.5px] border-[#14532d] bg-white px-3 py-1 text-[13px] font-bold text-[#14532d]"
+                          : "rounded-full border border-slate-200 bg-white px-3 py-1 text-[13px] text-slate-400 line-through"
+                      }
+                    >
+                      {b.label}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {rows.length > 0 && (
+                <section aria-label="基本情報">
+                  <h3 className="mb-2 text-[15px] font-bold text-slate-800">
+                    基本情報
+                  </h3>
+                  <div className="rounded-md border border-slate-200 bg-white px-4">
+                    <table className="w-full border-collapse text-sm">
+                      <tbody>
+                        {rows.map(([label, value], i) => (
+                          <tr
+                            key={label}
+                            className={
+                              i < rows.length - 1
+                                ? "border-b border-slate-100"
+                                : ""
+                            }
+                          >
+                            <th
+                              scope="row"
+                              className="w-28 py-2.5 pr-3 text-left align-top font-bold text-slate-800"
+                            >
+                              {label}
+                            </th>
+                            <td className="py-2.5 text-slate-700">{value}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                    設備は公式情報に基づきます。公式に項目がない設備は表示していません。営業時間は変更される場合があります。
+                  </p>
+                </section>
+              )}
+
+              {detail.shops.length > 0 && (
+                <section aria-label="店舗と営業時間">
+                  <h3 className="mb-2 text-[15px] font-bold text-slate-800">
+                    店舗と営業時間
+                  </h3>
+                  <ul className="divide-y divide-slate-100 rounded-md border border-slate-200 bg-white px-4">
+                    {detail.shops.map(([name, category, hours], i) => (
+                      <li key={i} className="flex items-baseline gap-2 py-2.5">
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-bold text-slate-800">
+                            {name}
+                          </span>
+                          {category && (
+                            <span className="block text-xs text-slate-500">
+                              {category}
+                            </span>
+                          )}
+                        </span>
+                        {hours && (
+                          <span className="shrink-0 text-sm tabular-nums text-slate-700">
+                            {hours}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {(neighborText || aroundSapa.length > 0) && (
+                <section aria-label="隣のSA・PA">
+                  <h3 className="mb-2 text-[15px] font-bold text-slate-800">
+                    隣のSA・PA（{detail.route}）
+                  </h3>
+                  <div className="rounded-md border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
+                    {neighborText && <p>{neighborText}</p>}
+                    {aroundSapa.length > 0 && (
+                      <p className={neighborText ? "mt-1.5" : ""}>
+                        {aroundSapa.join(" ／ ")}
+                      </p>
+                    )}
+                  </div>
+                </section>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function TrafficApp() {
   const [data, setData] = useState<TrafficData | null>(null)
   const [error, setError] = useState(false)
@@ -264,6 +581,12 @@ export function TrafficApp() {
   // アプリ埋め込みモードと、ネイティブ側の通知登録状態
   const [appMode, setAppMode] = useState(false)
   const [watches, setWatches] = useState<AppWatch[]>([])
+  // SA・PA詳細シート（appモードのみ）。データは初回タップ時に遅延取得する
+  const [sapaDetail, setSapaDetail] = useState<SapaDetailFull | null>(null)
+  const [sapaDetailState, setSapaDetailState] = useState<
+    "idle" | "loading" | "error"
+  >("idle")
+  const sapaDetailCacheRef = useRef<Record<string, SapaDetailFull> | null>(null)
   const modeRef = useRef<"traffic" | "sapa">("traffic")
   const sapaFilterRef = useRef<number | null>(null)
 
@@ -337,6 +660,36 @@ export function TrafficApp() {
     const t = setInterval(load, 5 * 60 * 1000)
     return () => clearInterval(t)
   }, [])
+
+  // SA・PAポップアップの「詳細を見る」（appモード）から詳細シートを開く。
+  // LeafletポップアップはReact外のDOMなので、クリックを委譲で受ける。
+  useEffect(() => {
+    if (!appMode) return
+    const onClick = async (e: MouseEvent) => {
+      const el = (e.target as HTMLElement).closest<HTMLElement>(
+        "[data-sapa-detail]"
+      )
+      const slug = el?.dataset.sapaDetail
+      if (!slug) return
+      setSapaDetail(null)
+      setSapaDetailState("loading")
+      try {
+        if (!sapaDetailCacheRef.current) {
+          const r = await fetch("/sapa-detail.json?v=20261229-1")
+          if (!r.ok) throw new Error(String(r.status))
+          sapaDetailCacheRef.current = await r.json()
+        }
+        const detail = sapaDetailCacheRef.current?.[slug]
+        if (!detail) throw new Error("not found")
+        setSapaDetail(detail)
+        setSapaDetailState("idle")
+      } catch {
+        setSapaDetailState("error")
+      }
+    }
+    document.addEventListener("click", onClick)
+    return () => document.removeEventListener("click", onClick)
+  }, [appMode])
 
   // 現在地を取得して周辺にズームする。許可されない・取れない場合は何もしない
   // （全国表示のまま）。位置情報はブラウザ内だけで使い、送信・保存しない。
@@ -1367,6 +1720,17 @@ export function TrafficApp() {
         IC座標：RouteSearchノードデータ。SA・PA座標：OpenStreetMapとの名称照合（909件表示）。SA・PAの設備・駐車台数・給油営業時間は各事業者の公式情報（2026-12-26確認）で、上下線で設備が異なる場合があります。
         背景地図：© OpenStreetMap contributors。
       </p>
+
+      {appMode && (sapaDetail || sapaDetailState !== "idle") && (
+        <SapaDetailSheet
+          detail={sapaDetail}
+          state={sapaDetailState}
+          onClose={() => {
+            setSapaDetail(null)
+            setSapaDetailState("idle")
+          }}
+        />
+      )}
     </div>
   )
 }
