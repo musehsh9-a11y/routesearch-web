@@ -6,7 +6,7 @@
 // データ: kosoku-traffic-watch Worker の /api/traffic（5分cron取得分）。
 // 路線・IC・SA/PAの静的データ: /traffic-map-data.json（RouteSearchノード＋OSM照合）。
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { AlertTriangle, Bell, BellRing, Info, LocateFixed, RefreshCw, X } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -615,6 +615,10 @@ export function TrafficApp() {
   const [sapaFilter, setSapaFilter] = useState<number | null>(null)
   // アプリ埋め込みモードと、ネイティブ側の通知登録状態
   const [appMode, setAppMode] = useState(false)
+  // appモード交通表示の地図高さ（svh）。境目のドラッグで変更できる
+  const [mapHeightSvh, setMapHeightSvh] = useState(44)
+  const mapDragRef = useRef<{ startY: number; startSvh: number } | null>(null)
+  const mapInvalidateAtRef = useRef(0)
   const [watches, setWatches] = useState<AppWatch[]>([])
   const watchesRef = useRef<AppWatch[]>([])
   // SA・PA詳細シート（appモードのみ）。データは初回タップ時に遅延取得する
@@ -698,17 +702,55 @@ export function TrafficApp() {
   }, [])
 
   // appモードは固定レイアウト（地図は固定高さ、一覧だけ内部スクロール）。
-  // モード切替で地図の高さが変わる時だけ、描画後にLeafletへ再計算させる。
-  // スクロール連動で高さを変えるとタイルが白く抜けて壊れるため行わない。
+  // モード切替・ドラッグで地図の高さが変わったらLeafletへ再計算させる。
+  // 1回のrAFではレイアウト確定前に走ってタイルが白く抜けることがあるため、
+  // 二重rAF＋遅延でも再計算し、コンテナのサイズ変化自体も監視する。
   useEffect(() => {
     if (!appMode) return
-    const raf = requestAnimationFrame(() => {
-      mapInstance.current?.invalidateSize()
-      refreshLabels()
+    let raf2 = 0
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        mapInstance.current?.invalidateSize({ pan: false })
+        refreshLabels()
+      })
     })
-    return () => cancelAnimationFrame(raf)
+    const timer = setTimeout(() => {
+      mapInstance.current?.invalidateSize({ pan: false })
+      refreshLabels()
+    }, 350)
+    return () => {
+      cancelAnimationFrame(raf1)
+      cancelAnimationFrame(raf2)
+      clearTimeout(timer)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appMode, mode])
+
+  // 地図コンテナのサイズ変化（モード切替・ドラッグ・回転）を監視し、
+  // Leafletのタイル再配置を間引いて行う。変化が止まった後にも必ず1回走らせる。
+  useEffect(() => {
+    if (!appMode || !mapRef.current) return
+    let trailing: ReturnType<typeof setTimeout> | null = null
+    let lastAt = 0
+    const observer = new ResizeObserver(() => {
+      const now = performance.now()
+      if (now - lastAt >= 100) {
+        lastAt = now
+        mapInstance.current?.invalidateSize({ pan: false })
+      }
+      if (trailing) clearTimeout(trailing)
+      trailing = setTimeout(() => {
+        mapInstance.current?.invalidateSize({ pan: false })
+        refreshLabels()
+      }, 150)
+    })
+    observer.observe(mapRef.current)
+    return () => {
+      observer.disconnect()
+      if (trailing) clearTimeout(trailing)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appMode])
 
   // SA・PAポップアップの「詳細を見る」（appモード）から詳細シートを開く。
   // LeafletポップアップはReact外のDOMなので、クリックを委譲で受ける。
@@ -842,6 +884,8 @@ export function TrafficApp() {
         L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
           attribution: "© OpenStreetMap contributors",
           maxZoom: 18,
+          // 高さ変更直後に画面外タイルが無く白く抜けるのを抑える
+          keepBuffer: 4,
         }).addTo(map)
         // 通常路線（IC座標間の直線）。拡大時は直線が道路を無視して市街地を
         // 横切って見えるため、ズーム9以上では消して背景タイルの道路表示に任せる。
@@ -1537,6 +1581,53 @@ export function TrafficApp() {
     refreshLabels()
   }
 
+  // 地図と一覧の境目ドラッグ（appモード交通表示のみ）。
+  // ドラッグ中はReact再描画を避けて地図DOMの高さを直接変え、
+  // Leafletの再計算は100ms間引き＋終了時に行う（タイル白抜け防止）。
+  const clampMapSvh = (v: number) => Math.min(75, Math.max(25, v))
+  const applyMapHeight = (svh: number) => {
+    if (mapRef.current) {
+      mapRef.current.style.height = `${svh}svh`
+      mapRef.current.style.minHeight = "0px"
+    }
+  }
+  const invalidateMapThrottled = () => {
+    const now = performance.now()
+    if (now - mapInvalidateAtRef.current < 100) return
+    mapInvalidateAtRef.current = now
+    mapInstance.current?.invalidateSize({ pan: false })
+  }
+  const onMapHandleDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId)
+    mapDragRef.current = { startY: e.clientY, startSvh: mapHeightSvh }
+  }
+  const onMapHandleMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = mapDragRef.current
+    if (!drag) return
+    const deltaSvh = ((e.clientY - drag.startY) / window.innerHeight) * 100
+    applyMapHeight(clampMapSvh(drag.startSvh + deltaSvh))
+    invalidateMapThrottled()
+  }
+  const onMapHandleUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = mapDragRef.current
+    if (!drag) return
+    mapDragRef.current = null
+    const deltaSvh = ((e.clientY - drag.startY) / window.innerHeight) * 100
+    setMapHeightSvh(clampMapSvh(drag.startSvh + deltaSvh))
+    requestAnimationFrame(() => {
+      mapInstance.current?.invalidateSize({ pan: false })
+      refreshLabels()
+    })
+  }
+  const resetMapHeight = () => {
+    setMapHeightSvh(44)
+    applyMapHeight(44)
+    requestAnimationFrame(() => {
+      mapInstance.current?.invalidateSize({ pan: false })
+      refreshLabels()
+    })
+  }
+
   const flyTo = (c: Closure | Jam) => {
     const map = mapInstance.current
     const p = c.from_point || c.to_point
@@ -1717,10 +1808,31 @@ export function TrafficApp() {
             className={`traffic-map h-[62vh] min-h-[420px] w-full ${
               appMode && mode === "sapa" ? "is-fill" : ""
             }`}
+            style={
+              appMode && mode === "traffic"
+                ? { height: `${mapHeightSvh}svh`, minHeight: 0 }
+                : undefined
+            }
           />
         </CardContent>
       </Card>
       </div>
+
+      {appMode && mode === "traffic" && (
+        <div
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="地図の高さを変更"
+          className="-my-1 flex h-6 shrink-0 cursor-row-resize touch-none select-none items-center justify-center"
+          onPointerDown={onMapHandleDown}
+          onPointerMove={onMapHandleMove}
+          onPointerUp={onMapHandleUp}
+          onPointerCancel={onMapHandleUp}
+          onDoubleClick={resetMapHeight}
+        >
+          <span className="h-1.5 w-12 rounded-full bg-muted-foreground/40" />
+        </div>
+      )}
 
       {mode === "traffic" && (
       <Card
