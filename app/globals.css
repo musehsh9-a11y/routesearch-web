@@ -144,8 +144,9 @@ html[data-app-mode="1"] .traffic-map {
   height: 44svh;
   min-height: 300px;
 }
-/* SA・PAモードは一覧がないため地図を残り全部に広げる */
-html[data-app-mode="1"] .traffic-map.is-fill {
+/* SA・PAモードは一覧がないため地図を残り全部に広げる。
+   地図要素自体のclassはLeafletが管理するため、親の属性で切り替える */
+html[data-app-mode="1"] [data-traffic-mode="sapa"] .traffic-map {
   height: 100%;
   min-height: 0;
 }

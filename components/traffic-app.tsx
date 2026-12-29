@@ -1661,6 +1661,7 @@ export function TrafficApp() {
 
       {/* appモード: 切替と地図は固定高さで上部に置き、一覧だけ内部スクロール */}
       <div
+        data-traffic-mode={mode}
         className={
           appMode
             ? `flex flex-col gap-2 ${
@@ -1803,11 +1804,13 @@ export function TrafficApp() {
               現在地
             </Button>
           </div>
+          {/* classNameは固定する。Leafletがこの要素に leaflet-container 等の
+              クラスを付けるため、Reactがclassを書き換えるとそれらが消え、
+              タイルの max-width:none が外れて幅0（白抜け）になる。
+              SA・PAモードの全面表示は親の data-traffic-mode で切り替える */}
           <div
             ref={mapRef}
-            className={`traffic-map h-[62vh] min-h-[420px] w-full ${
-              appMode && mode === "sapa" ? "is-fill" : ""
-            }`}
+            className="traffic-map h-[62vh] min-h-[420px] w-full"
             style={
               appMode && mode === "traffic"
                 ? { height: `${mapHeightSvh}svh`, minHeight: 0 }
