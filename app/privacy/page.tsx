@@ -40,6 +40,17 @@ export default function PrivacyPage() {
           </p>
         </section>
         <section className="flex flex-col gap-2">
+          <h2 className="font-bold text-slate-900">
+            アプリ「高速道路情報マップ」について
+          </h2>
+          <p>
+            位置情報は端末内でのみ利用し、送信・保存しません。
+            通知の配信のため、通知トークンと登録した区間をサーバーに保存します。
+            個人を特定する情報は含みません。
+            アプリ内のWeb表示では、利用状況の把握のためGoogleアナリティクスを利用する場合があります。
+          </p>
+        </section>
+        <section className="flex flex-col gap-2">
           <h2 className="font-bold text-slate-900">料金情報について</h2>
           <p>
             表示される料金・距離・所要時間は目安です。正確な情報は各道路事業者の公式サイトをご確認ください。
