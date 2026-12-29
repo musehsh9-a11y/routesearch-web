@@ -7,12 +7,28 @@
 // 路線・IC・SA/PAの静的データ: /traffic-map-data.json（RouteSearchノード＋OSM照合）。
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
-import { AlertTriangle, Bell, BellRing, Info, LocateFixed, RefreshCw, X } from "lucide-react"
+import {
+  AlertTriangle,
+  ArrowUpDown,
+  Bell,
+  BellRing,
+  Info,
+  Loader2,
+  LocateFixed,
+  Search,
+  Star,
+  X,
+} from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import {
+  FareResultView,
+  type FareViewData,
+} from "@/components/fare-result-view"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -170,6 +186,30 @@ const SAPA_DETAIL_FACILITIES: { key: string; label: string; key6?: boolean }[] =
 ]
 
 type AppWatch = { road: string; fromIc: string; toIc: string }
+
+// IC料金（appモードのみ）。料金ノードは /ic-nodes.json（計算機と共通）。
+type FareIc = {
+  node_id: string
+  name: string
+  route_name: string
+  kind: string
+  lat: number
+  lon: number
+  reading: string
+}
+const icDisplayName = (ic: FareIc) =>
+  /(IC|JCT)$/.test(ic.name)
+    ? ic.name
+    : `${ic.name}${ic.kind === "smart_ic" || ic.kind === "sic" ? "スマートIC" : "IC"}`
+const haversineKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
+  const rad = Math.PI / 180
+  const dLat = (lat2 - lat1) * rad
+  const dLon = (lon2 - lon1) * rad
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
 
 declare global {
   interface Window {
@@ -627,6 +667,21 @@ export function TrafficApp() {
     "idle" | "loading" | "error"
   >("idle")
   const sapaDetailCacheRef = useRef<Record<string, SapaDetailFull> | null>(null)
+  // IC料金（appモードのみ）: タップしたICが到着、出発は現在地の最寄りIC
+  const [fareTo, setFareTo] = useState<FareIc | null>(null)
+  const [fareFrom, setFareFrom] = useState<FareIc | null>(null)
+  const [fareFromCurrent, setFareFromCurrent] = useState(false)
+  const [farePickerOpen, setFarePickerOpen] = useState(false)
+  const [fareSearch, setFareSearch] = useState("")
+  const [fareResult, setFareResult] = useState<FareViewData | null>(null)
+  const [fareState, setFareState] = useState<"idle" | "loading" | "error">("idle")
+  const [fareError, setFareError] = useState("")
+  const [frequentIcs, setFrequentIcs] = useState<FareIc[]>([])
+  const icNodesRef = useRef<FareIc[]>([])
+  const icByCoordRef = useRef(new Map<string, FareIc[]>())
+  const appModeRef = useRef(false)
+  const fareFromManualRef = useRef(false)
+  const openFareIcRef = useRef<(ic: FareIc) => void>(() => {})
   const modeRef = useRef<"traffic" | "sapa">("traffic")
   const sapaFilterRef = useRef<number | null>(null)
 
@@ -677,6 +732,8 @@ export function TrafficApp() {
     const q = new URLSearchParams(window.location.search)
     if (q.get("app") === "1") {
       setAppMode(true)
+      appModeRef.current = true
+      loadIcNodes()
       document.documentElement.dataset.appMode = "1"
       window.__kosokuSetWatches = (list) => setWatches(list ?? [])
       window.webkit?.messageHandlers?.kosokuApp?.postMessage({
@@ -862,6 +919,165 @@ export function TrafficApp() {
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
     )
   }
+
+  // ---- IC料金（appモードのみ） ----
+  // 料金ノードを取得し、地図ノード座標→料金ノードの対応を作る。
+  // 対応が付いたICだけタップできる（JCT等は対象外）。
+  async function loadIcNodes() {
+    try {
+      const rows = (await fetch("/ic-nodes.json").then((r) => r.json())) as [
+        string, string, string, string, number, number, string?,
+      ][]
+      const nodes: FareIc[] = rows
+        .filter((r) => r[3] === "ic" || r[3] === "smart_ic" || r[3] === "sic")
+        .map(([node_id, name, route_name, kind, lat, lon, reading]) => ({
+          node_id, name, route_name, kind, lat, lon, reading: reading ?? "",
+        }))
+      icNodesRef.current = nodes
+      const byCoord = new Map<string, FareIc[]>()
+      for (const n of nodes) {
+        const key = `${n.lon.toFixed(5)},${n.lat.toFixed(5)}`
+        byCoord.set(key, [...(byCoord.get(key) ?? []), n])
+      }
+      icByCoordRef.current = byCoord
+      setFrequentIcs(readFrequentIcs(nodes))
+      refreshLabels()
+    } catch {
+      // 取れなければICタップが効かないだけ
+    }
+  }
+  function fareIcAt(lon: number, lat: number, name: string): FareIc | null {
+    const cands = icByCoordRef.current.get(`${lon.toFixed(5)},${lat.toFixed(5)}`)
+    if (!cands?.length) return null
+    // 同座標に複数路線のICがある場合（名古屋IC=東名/名二環など）は
+    // 幹線側を優先する
+    const score = (c: FareIc) =>
+      (c.name === name ? 4 : 0) +
+      (/高速道路/.test(c.route_name) ? 3 : /自動車道/.test(c.route_name) ? 2 : 0) +
+      (/^\d+号/.test(c.route_name) ? 0 : 1)
+    return [...cands].sort((a, b) => score(b) - score(a))[0]
+  }
+  function readFrequentIcs(nodes: FareIc[]): FareIc[] {
+    try {
+      const raw = localStorage.getItem("kosoku-frequent-ics")
+      const list = raw ? (JSON.parse(raw) as { node_id: string; count: number }[]) : []
+      return list
+        .sort((a, b) => b.count - a.count)
+        .flatMap((x) => nodes.filter((n) => n.node_id === x.node_id))
+        .slice(0, 5)
+    } catch {
+      return []
+    }
+  }
+  function bumpFrequentIcs(ics: FareIc[]) {
+    try {
+      const raw = localStorage.getItem("kosoku-frequent-ics")
+      const list = raw ? (JSON.parse(raw) as { node_id: string; count: number }[]) : []
+      for (const ic of ics) {
+        const hit = list.find((x) => x.node_id === ic.node_id)
+        if (hit) hit.count++
+        else list.push({ node_id: ic.node_id, count: 1 })
+      }
+      localStorage.setItem("kosoku-frequent-ics", JSON.stringify(list.slice(0, 30)))
+      setFrequentIcs(readFrequentIcs(icNodesRef.current))
+    } catch {}
+  }
+  function nearestFareIc(lat: number, lon: number, excludeId?: string): FareIc | null {
+    let best: FareIc | null = null
+    let bestKm = Infinity
+    for (const n of icNodesRef.current) {
+      if (n.node_id === excludeId) continue
+      const km = haversineKm(lat, lon, n.lat, n.lon)
+      if (km < bestKm) { bestKm = km; best = n }
+    }
+    return best
+  }
+  function openFareIc(ic: FareIc) {
+    setFareTo(ic)
+    setFareResult(null)
+    setFareState("idle")
+    fareFromManualRef.current = false
+    const pos = currentPosRef.current
+    if (pos) {
+      setFareFrom(nearestFareIc(pos.lat, pos.lon, ic.node_id))
+      setFareFromCurrent(true)
+    } else {
+      setFareFrom(frequentIcs[0]?.node_id !== ic.node_id ? frequentIcs[0] ?? null : null)
+      setFareFromCurrent(false)
+      // 現在地がまだ無ければ取得を試み、取れたら出発に最寄りICを入れる
+      if ("geolocation" in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          (p) => {
+            currentPosRef.current = { lat: p.coords.latitude, lon: p.coords.longitude }
+            if (!fareFromManualRef.current) {
+              setFareFrom(nearestFareIc(p.coords.latitude, p.coords.longitude, ic.node_id))
+              setFareFromCurrent(true)
+            }
+          },
+          () => {},
+          { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+        )
+      }
+    }
+  }
+  openFareIcRef.current = openFareIc
+  async function searchFare() {
+    if (!fareFrom || !fareTo) return
+    setFareState("loading")
+    setFareResult(null)
+    try {
+      const q = new URLSearchParams({
+        from: fareFrom.node_id,
+        to: fareTo.node_id,
+        class: "ordinary",
+        departure: new Date().toISOString(),
+      })
+      const res = await fetch(`/api/fare?${q.toString()}`)
+      const data = await res.json()
+      if (!res.ok) {
+        throw new Error(
+          res.status === 404
+            ? "この区間の料金が見つかりませんでした。"
+            : "計算できませんでした。"
+        )
+      }
+      setFareResult({
+        fromName: icDisplayName(fareFrom),
+        fromSub: fareFrom.route_name,
+        toName: icDisplayName(fareTo),
+        toSub: fareTo.route_name,
+        vehicleLabel: "普通車",
+        distanceKm: data.distance_km,
+        fares: data.fares,
+        appliedEtc: data.applied?.etc ?? null,
+        breakdown: data.breakdown ?? [],
+        passed: data.passed ?? [],
+      })
+      setFareState("idle")
+      bumpFrequentIcs([fareFrom, fareTo])
+    } catch (e) {
+      setFareError(e instanceof Error ? e.message : "計算できませんでした。")
+      setFareState("error")
+    }
+  }
+  // 検索シート・結果シート表示中は背後をスクロールさせない
+  useEffect(() => {
+    if (!farePickerOpen && fareState === "idle" && !fareResult) return
+    const scrollY = window.scrollY
+    const body = document.body
+    const prev = { position: body.style.position, top: body.style.top, overflow: body.style.overflow }
+    body.style.position = "fixed"
+    body.style.top = `-${scrollY}px`
+    body.style.left = "0"
+    body.style.right = "0"
+    body.style.overflow = "hidden"
+    return () => {
+      body.style.position = prev.position
+      body.style.top = prev.top
+      body.style.overflow = prev.overflow
+      window.scrollTo(0, scrollY)
+    }
+  }, [farePickerOpen, fareState, fareResult])
 
   // 地図初期化（静的データ取得後）
   useEffect(() => {
@@ -1416,13 +1632,20 @@ export function TrafficApp() {
           if (count >= 250) break
           if (!inBounds(lon, lat)) continue
           count++
-          L.circleMarker([lat, lon], {
+          const fareIc = appModeRef.current ? fareIcAt(lon, lat, name) : null
+          if (fareIc) {
+            L.circleMarker([lat, lon], { radius: 16, opacity: 0, fillOpacity: 0 })
+              .on("click", () => openFareIcRef.current(fareIc))
+              .addTo(group)
+          }
+          const dot = L.circleMarker([lat, lon], {
             radius: 4,
             color: "#fff",
             weight: 1.5,
             fillColor: "#2e9e4f",
             fillOpacity: 1,
           }).addTo(group)
+          if (fareIc) dot.on("click", () => openFareIcRef.current(fareIc))
           if (zoom >= 10 && tryPlaceLabel(lat, lon, name)) {
             L.marker([lat, lon], { interactive: false, icon: labelIcon(name, "#166534") }).addTo(group)
           }
@@ -1507,13 +1730,20 @@ export function TrafficApp() {
         if (count >= 250) break
         if (!inBounds(lon, lat)) continue
         count++
-        L.circleMarker([lat, lon], {
+        const fareIc = appModeRef.current ? fareIcAt(lon, lat, name) : null
+        if (fareIc) {
+          L.circleMarker([lat, lon], { radius: 16, opacity: 0, fillOpacity: 0 })
+            .on("click", () => openFareIcRef.current(fareIc))
+            .addTo(group)
+        }
+        const dot = L.circleMarker([lat, lon], {
           radius: 3,
           color: "#fff",
           weight: 1,
           fillColor: zoom >= 12 ? "#2e9e4f" : "#9ca3af",
           fillOpacity: 0.9,
         }).addTo(group)
+        if (fareIc) dot.on("click", () => openFareIcRef.current(fareIc))
         if (zoom >= 11 && tryPlaceLabel(lat, lon, name)) {
           // 拡大時はICもはっきり表示（配置はSA・PA優先のまま）
           L.marker([lat, lon], {
@@ -1857,10 +2087,6 @@ export function TrafficApp() {
               </TabsTrigger>
             </TabsList>
           </Tabs>
-          <Button variant="ghost" size="sm" className="ml-auto" onClick={load}>
-            <RefreshCw className="size-4" />
-            更新
-          </Button>
         </CardHeader>
         <CardContent
           className={
@@ -1990,6 +2216,228 @@ export function TrafficApp() {
         IC座標：RouteSearchノードデータ。SA・PA座標：OpenStreetMapとの名称照合（909件表示）。SA・PAの設備・駐車台数・給油営業時間は各事業者の公式情報（2026-12-26確認）で、上下線で設備が異なる場合があります。
         背景地図：© OpenStreetMap contributors。
       </p>
+      )}
+
+      {/* IC料金ポップアップ（appモードのみ） */}
+      {appMode && fareTo && !farePickerOpen && fareState === "idle" && !fareResult && (
+        <div
+          className="fixed left-1/2 top-1/2 z-[2000] w-[min(92vw,360px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-border bg-card p-4 shadow-xl"
+          role="dialog"
+          aria-label="料金を調べる"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-lg font-extrabold leading-tight text-foreground">
+                {icDisplayName(fareTo)}
+              </h2>
+              <p className="text-[13px] text-muted-foreground">{fareTo.route_name}</p>
+            </div>
+            <button
+              type="button"
+              aria-label="閉じる"
+              className="shrink-0 rounded-full bg-muted p-2 text-muted-foreground"
+              onClick={() => setFareTo(null)}
+            >
+              <X className="size-5" />
+            </button>
+          </div>
+          <div className="mt-3 flex flex-col gap-1 border-t border-border pt-3">
+            <div className="flex items-center gap-2">
+              <span className="w-10 shrink-0 text-[13px] text-muted-foreground">出発</span>
+              <span className="min-w-0 flex-1 truncate font-bold text-foreground">
+                {fareFrom ? icDisplayName(fareFrom) : "未設定"}
+              </span>
+              {fareFromCurrent && (
+                <span className="shrink-0 text-xs text-muted-foreground">現在地</span>
+              )}
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setFareSearch("")
+                  setFarePickerOpen(true)
+                }}
+              >
+                変更
+              </Button>
+            </div>
+            <div className="flex justify-center">
+              <button
+                type="button"
+                aria-label="出発と到着を入れ替え"
+                className="rounded-full border border-border bg-card p-1.5 text-primary"
+                disabled={!fareFrom}
+                onClick={() => {
+                  if (!fareFrom) return
+                  const from = fareFrom
+                  setFareFrom(fareTo)
+                  setFareTo(from)
+                  setFareFromCurrent(false)
+                  fareFromManualRef.current = true
+                }}
+              >
+                <ArrowUpDown className="size-4" />
+              </button>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-10 shrink-0 text-[13px] text-muted-foreground">到着</span>
+              <span className="min-w-0 flex-1 truncate font-bold text-foreground">
+                {icDisplayName(fareTo)}
+              </span>
+            </div>
+          </div>
+          <Button
+            type="button"
+            className="mt-4 h-11 w-full font-bold"
+            disabled={!fareFrom}
+            onClick={searchFare}
+          >
+            料金を調べる
+          </Button>
+        </div>
+      )}
+
+      {/* 出発ICを選ぶシート（appモードのみ） */}
+      {appMode && farePickerOpen && (
+        <div className="fixed inset-0 z-[2000] overscroll-contain" role="dialog" aria-modal="true" aria-label="出発ICを選ぶ">
+          <button
+            type="button"
+            aria-label="閉じる"
+            className="absolute inset-0 touch-none bg-foreground/40"
+            onClick={() => setFarePickerOpen(false)}
+          />
+          <div className="absolute inset-x-0 bottom-0 max-h-[85svh] touch-pan-y overflow-y-auto overscroll-contain rounded-t-2xl bg-card shadow-xl [-webkit-overflow-scrolling:touch]">
+            <div className="mx-auto flex max-w-3xl flex-col gap-3 px-4 pb-28 pt-4">
+              <div className="mx-auto h-1 w-10 rounded-full bg-muted" />
+              <h2 className="text-base font-extrabold text-foreground">出発ICを選ぶ</h2>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={fareSearch}
+                  onChange={(e) => setFareSearch(e.target.value)}
+                  placeholder="IC名で検索"
+                  className="h-11 pl-9"
+                />
+              </div>
+              {(() => {
+                const q = fareSearch.trim()
+                const pick = (ic: FareIc) => {
+                  setFareFrom(ic)
+                  setFareFromCurrent(false)
+                  fareFromManualRef.current = true
+                  setFarePickerOpen(false)
+                }
+                const row = (ic: FareIc, sub: string, star = false) => (
+                  <li key={`${star ? "f" : "n"}-${ic.node_id}`}>
+                    <button
+                      type="button"
+                      className="flex w-full items-center gap-2 border-b border-border py-2.5 text-left"
+                      onClick={() => pick(ic)}
+                    >
+                      {star && <Star className="size-4 shrink-0 text-primary" fill="currentColor" />}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-bold text-foreground">
+                          {icDisplayName(ic)}
+                        </span>
+                        <span className="block truncate text-xs text-muted-foreground">{sub}</span>
+                      </span>
+                      {fareFrom?.node_id === ic.node_id && (
+                        <span className="shrink-0 text-[13px] font-bold text-primary">選択中</span>
+                      )}
+                    </button>
+                  </li>
+                )
+                if (q) {
+                  const hits = icNodesRef.current
+                    .filter((n) => n.name.includes(q) || n.reading.includes(q))
+                    .slice(0, 30)
+                  return hits.length > 0 ? (
+                    <ul>{hits.map((ic) => row(ic, ic.route_name))}</ul>
+                  ) : (
+                    <p className="py-4 text-sm text-muted-foreground">見つかりませんでした。</p>
+                  )
+                }
+                const pos = currentPosRef.current
+                const base = pos ?? (fareTo ? { lat: fareTo.lat, lon: fareTo.lon } : null)
+                const nearby = base
+                  ? [...icNodesRef.current]
+                      .sort(
+                        (a, b) =>
+                          haversineKm(base.lat, base.lon, a.lat, a.lon) -
+                          haversineKm(base.lat, base.lon, b.lat, b.lon)
+                      )
+                      .slice(0, 10)
+                  : []
+                return (
+                  <>
+                    {frequentIcs.length > 0 && (
+                      <>
+                        <h3 className="text-[13px] font-bold text-muted-foreground">よく使うIC</h3>
+                        <ul>{frequentIcs.map((ic) => row(ic, ic.route_name, true))}</ul>
+                      </>
+                    )}
+                    <h3 className="text-[13px] font-bold text-muted-foreground">近い順</h3>
+                    <ul>
+                      {nearby.map((ic, i) =>
+                        row(ic, i === 0 && pos ? "現在地から近い" : ic.route_name)
+                      )}
+                    </ul>
+                  </>
+                )
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 料金結果シート（appモードのみ、Web版と同じ表示） */}
+      {appMode && (fareState !== "idle" || fareResult) && (
+        <div className="fixed inset-0 z-[2000] overscroll-contain" role="dialog" aria-modal="true" aria-label="料金結果">
+          <button
+            type="button"
+            aria-label="閉じる"
+            className="absolute inset-0 touch-none bg-foreground/40"
+            onClick={() => {
+              setFareResult(null)
+              setFareState("idle")
+            }}
+          />
+          <div className="absolute inset-x-0 bottom-0 max-h-[85svh] touch-pan-y overflow-y-auto overscroll-contain rounded-t-2xl bg-muted shadow-xl [-webkit-overflow-scrolling:touch]">
+            <div className="mx-auto flex max-w-3xl flex-col gap-4 px-4 pb-28 pt-4">
+              <div className="mx-auto h-1 w-10 rounded-full bg-border" />
+              <div className="flex items-start justify-between gap-3">
+                <h2 className="text-base font-extrabold text-foreground">
+                  {fareFrom && fareTo
+                    ? `${icDisplayName(fareFrom)} → ${icDisplayName(fareTo)}`
+                    : "料金結果"}
+                </h2>
+                <button
+                  type="button"
+                  aria-label="閉じる"
+                  className="shrink-0 rounded-full bg-card p-2 text-muted-foreground shadow"
+                  onClick={() => {
+                    setFareResult(null)
+                    setFareState("idle")
+                  }}
+                >
+                  <X className="size-5" />
+                </button>
+              </div>
+              {fareState === "loading" && (
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="size-4 animate-spin" /> 計算中…
+                </p>
+              )}
+              {fareState === "error" && (
+                <p className="rounded-md border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+                  {fareError}
+                </p>
+              )}
+              {fareResult && <FareResultView data={fareResult} />}
+            </div>
+          </div>
+        </div>
       )}
 
       {appMode && (sapaDetail || sapaDetailState !== "idle") && (
