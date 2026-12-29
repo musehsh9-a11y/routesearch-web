@@ -1203,6 +1203,17 @@ export function TrafficApp() {
       setFareState("error")
     }
   }
+  // 料金結果シートを閉じた時、アプリ側へ知らせる（広告表示のきっかけ）。
+  // 結果が表示されていた時だけ送る（計算中・エラーで閉じた時は送らない）。
+  function closeFareResult() {
+    if (fareResult) {
+      window.webkit?.messageHandlers?.kosokuApp?.postMessage({
+        type: "fareResultClosed",
+      })
+    }
+    setFareResult(null)
+    setFareState("idle")
+  }
   // ICポップアップ・検索シート・結果シート表示中は背後をスクロールさせない
   useEffect(() => {
     if (!fareTo && !farePickerOpen && fareState === "idle" && !fareResult) return
@@ -2587,10 +2598,7 @@ export function TrafficApp() {
             type="button"
             aria-label="閉じる"
             className="absolute inset-0 touch-none bg-foreground/40"
-            onClick={() => {
-              setFareResult(null)
-              setFareState("idle")
-            }}
+            onClick={closeFareResult}
           />
           <div className="absolute inset-x-0 bottom-0 max-h-[85svh] touch-pan-y overflow-y-auto overscroll-contain rounded-t-2xl bg-muted shadow-xl [-webkit-overflow-scrolling:touch]">
             <div className="mx-auto flex max-w-3xl flex-col gap-4 px-4 pb-28 pt-4">
@@ -2605,10 +2613,7 @@ export function TrafficApp() {
                   type="button"
                   aria-label="閉じる"
                   className="shrink-0 rounded-full bg-card p-2 text-muted-foreground shadow"
-                  onClick={() => {
-                    setFareResult(null)
-                    setFareState("idle")
-                  }}
+                  onClick={closeFareResult}
                 >
                   <X className="size-5" />
                 </button>
