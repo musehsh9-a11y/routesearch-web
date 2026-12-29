@@ -29,6 +29,7 @@ import {
   FareResultView,
   type FareViewData,
 } from "@/components/fare-result-view"
+import { SectionTitle } from "@/components/site-shell"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -165,8 +166,9 @@ function sapaPopup(name: string, detail: SapaDetail | null): string {
   return lines.join("<br>")
 }
 
-// 詳細シートの設備バッジ。key6 は false のとき「なし」も出す（詳細ページと同じ扱い）。
-// 風呂・ランドリーは true のときだけ出す（不明が多いため）。
+// 詳細シートの設備バッジ。Web版詳細ページ（lib/sapa.ts SAPA_FACILITY_BADGES）と
+// 同じ項目・順序。key6 は false のとき「なし」も出す。
+// lib/sapa.ts を直接 import すると sapa.json 全体がバンドルに入るためここに複製する。
 const SAPA_DETAIL_FACILITIES: { key: string; label: string; key6?: boolean }[] = [
   { key: "fuel", label: "給油", key6: true },
   { key: "ev", label: "EV充電", key6: true },
@@ -177,10 +179,7 @@ const SAPA_DETAIL_FACILITIES: { key: string; label: string; key6?: boolean }[] =
   { key: "convenience", label: "コンビニ" },
   { key: "food_court", label: "フードコート" },
   { key: "restaurant", label: "レストラン" },
-  { key: "shop", label: "売店" },
   { key: "shop24h", label: "24時間売店" },
-  { key: "bath", label: "風呂" },
-  { key: "laundry", label: "ランドリー" },
   { key: "baby_room", label: "ベビールーム" },
   { key: "toilet", label: "トイレ" },
 ]
@@ -353,6 +352,98 @@ function RestrictionIcon({ kind }: { kind: RestrictionKind }) {
   )
 }
 
+
+// 店舗一覧（Web版 components/sapa-shops.tsx と同じ見た目・絞り込み）。
+// あちらを import すると lib/sapa.ts 経由で sapa.json 全体（1.6MB）が
+// trafficページのバンドルに入るため、ここに複製する。
+const SHOP_FOOD_CATEGORIES = new Set([
+  "軽食・カフェ・レストラン", "フードコート", "レストラン",
+  "スナック・フードコート", "テイクアウト", "カフェ", "飲食店", "食堂",
+  "専門店グルメ", "ベーカリー", "お弁当＆デリ", "イートイン",
+])
+const SHOP_SHOP_CATEGORIES = new Set([
+  "お土産・産直販売", "おみやげ", "ショッピング", "専門店ショッピング",
+  "売店", "食品", "衣服・服飾雑貨", "コンビニ", "コンビニエンスストア",
+  "生活・暮らし・日用雑貨",
+])
+type ShopGroup = "食事" | "お土産・売店" | "24時間" | "その他施設"
+function shopGroupsOf(category: string | null, hours: string | null): ShopGroup[] {
+  const groups: ShopGroup[] = []
+  const cat = category ?? ""
+  if (SHOP_FOOD_CATEGORIES.has(cat) || cat.includes("食堂") || cat.includes("カフェ"))
+    groups.push("食事")
+  else if (SHOP_SHOP_CATEGORIES.has(cat)) groups.push("お土産・売店")
+  else groups.push("その他施設")
+  if (hours && hours.includes("24時間")) groups.push("24時間")
+  return groups
+}
+function SapaShopsInline({
+  shops,
+}: {
+  shops: [string | null, string | null, string | null][]
+}) {
+  const [filter, setFilter] = useState<"全部" | ShopGroup>("全部")
+  const filters: ("全部" | ShopGroup)[] = [
+    "全部", "食事", "お土産・売店", "24時間", "その他施設",
+  ]
+  const available = filters.filter(
+    (f) => f === "全部" || shops.some(([, c, h]) => shopGroupsOf(c, h).includes(f))
+  )
+  const list =
+    filter === "全部"
+      ? shops
+      : shops.filter(([, c, h]) => shopGroupsOf(c, h).includes(filter))
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="店舗の絞り込み">
+        {available.map((f) => (
+          <Button
+            key={f}
+            size="sm"
+            variant={filter === f ? "default" : "outline"}
+            aria-pressed={filter === f}
+            className={
+              filter === f ? "shrink-0 rounded-full" : "shrink-0 rounded-full bg-card"
+            }
+            onClick={() => setFilter(f)}
+          >
+            {f}
+          </Button>
+        ))}
+      </div>
+      <div className="rounded-md border border-border bg-card px-4">
+        {list.map(([name, category, hours], i) => (
+          <div
+            key={`${name}-${i}`}
+            className="flex items-baseline justify-between gap-3 border-b border-border py-2.5 last:border-b-0"
+          >
+            <div className="min-w-0">
+              <span className="break-words text-sm font-bold text-foreground [overflow-wrap:anywhere]">
+                {name}
+              </span>
+              {category && (
+                <span className="block text-[11px] text-muted-foreground">
+                  {category}
+                </span>
+              )}
+            </div>
+            {hours && (
+              <span className="min-w-0 max-w-[58%] break-words text-right text-sm font-semibold tabular-nums text-foreground [overflow-wrap:anywhere]">
+                {hours}
+                {hours.includes("24時間") && (
+                  <span className="block text-[11px] font-bold text-primary">
+                    深夜も営業
+                  </span>
+                )}
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 // SA・PA詳細シート（appモード専用）。Webの詳細ページと同じ公式情報の事実のみ。
 // 記載がない項目は出さない。
 function SapaDetailSheet({
@@ -418,34 +509,34 @@ function SapaDetailSheet({
         .map((x) => `${x.name}${x.km != null ? `（${x.km}km）` : ""}`)
         .join(" ／ ")
     : ""
+  // Web版詳細ページ（app/sapa/[slug]）と同じ項目・順序
   const rows: [string, string][] = []
   if (detail) {
-    if (detail.address || detail.prefecture)
-      rows.push(["所在地", detail.address || detail.prefecture])
-    if (parkingTotal != null)
-      rows.push([
-        "駐車台数",
-        `大型${detail.parking.large ?? "—"}台／小型${detail.parking.small ?? "—"}台`,
-      ])
+    rows.push([
+      "所在地",
+      detail.address ||
+        (detail.prefecture
+          ? `${detail.prefecture}（詳細住所の公式掲載なし）`
+          : "公式掲載なし"),
+    ])
+    rows.push([
+      "駐車台数",
+      parkingTotal != null
+        ? `大型${detail.parking.large ?? "—"}台／小型${detail.parking.small ?? "—"}台`
+        : "公式掲載なし",
+    ])
     if (detail.facilities.fuel && detail.facilities.gas_station_hours)
       rows.push(["給油", String(detail.facilities.gas_station_hours)])
     if (detail.fees.shower != null)
       rows.push(["シャワー料金", String(detail.fees.shower)])
-    if (detail.facility_hours?.shower)
-      rows.push(["シャワー営業時間", detail.facility_hours.shower])
-    if (detail.fees.bath != null) rows.push(["風呂料金", String(detail.fees.bath)])
-    if (detail.facility_hours?.bath)
-      rows.push(["風呂営業時間", detail.facility_hours.bath])
     if (detail.fees.lodging != null)
       rows.push(["宿泊料金", String(detail.fees.lodging)])
     if (icText) rows.push(["前後のIC", icText])
-    if (detail.operator) rows.push(["運営", detail.operator])
-    if (detail.checked_date)
-      rows.push(["確認日", `${detail.checked_date}（公式情報）`])
+    rows.push(["運営", detail.operator])
+    rows.push(["確認日", `${detail.checked_date}（公式情報）`])
   }
-  const neighborText = detail
-    ? detail.neighbors.filter(Boolean).map((n) => sapaShortName(n as string)).join(" ／ ")
-    : ""
+  const neighborPrev = detail?.neighbors[0] ?? null
+  const neighborNext = detail?.neighbors[1] ?? null
   const aroundSapa = detail
     ? [
         ...(detail.prev_sapa ?? []).map(
@@ -469,31 +560,78 @@ function SapaDetailSheet({
         className="absolute inset-0 touch-none bg-foreground/40"
         onClick={onClose}
       />
-      <div className="absolute inset-x-0 bottom-0 max-h-[85svh] touch-pan-y overflow-y-auto overscroll-contain rounded-t-2xl bg-muted shadow-xl [-webkit-overflow-scrolling:touch]">
+      <div className="absolute inset-x-0 bottom-0 max-h-[85svh] touch-pan-y overflow-y-auto overscroll-contain rounded-t-2xl bg-background shadow-xl [-webkit-overflow-scrolling:touch]">
         {/* 下部はネイティブ側のフローティングボタンと重ならないよう余白を取る */}
-        <div className="mx-auto flex max-w-3xl flex-col gap-4 px-4 pb-28 pt-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              {detail && (
-                <p className="text-[13px] text-muted-foreground">
-                  {detail.route}
-                  {detail.direction && !detail.route.includes(detail.direction)
-                    ? `（${detail.direction}）`
-                    : ""}
-                </p>
-              )}
-              <h2 className="text-[22px] font-extrabold leading-tight text-foreground">
-                {detail ? sapaShortName(detail.name) : "SA・PA詳細"}
-              </h2>
-            </div>
+        <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 pb-28 pt-4">
+          {/* Web版詳細ページと同じ青い見出しカード */}
+          <div className="relative rounded-xl bg-primary px-4 py-5 text-primary-foreground">
             <button
               type="button"
               aria-label="閉じる"
-              className="shrink-0 rounded-full bg-card p-2 text-muted-foreground shadow"
+              className="absolute right-3 top-3 shrink-0 rounded-full bg-primary-foreground/20 p-2 text-primary-foreground"
               onClick={onClose}
             >
               <X className="size-5" />
             </button>
+            {detail && (
+              <p className="text-[13px] opacity-85">
+                {detail.route}
+                {detail.direction && !detail.route.includes(detail.direction)
+                  ? `（${detail.direction}）`
+                  : ""}
+              </p>
+            )}
+            <h2 className="mt-1 pr-10 text-[28px] font-extrabold leading-tight">
+              {detail ? sapaShortName(detail.name) : "SA・PA詳細"}
+            </h2>
+            {detail && (neighborPrev || neighborNext) && (
+              <>
+                <div className="relative mx-1 mb-1 mt-4 h-1 rounded bg-primary-foreground/35" aria-hidden>
+                  {neighborPrev && (
+                    <span className="absolute left-[4%] top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary-foreground" />
+                  )}
+                  <span
+                    className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-yellow-400"
+                    style={{
+                      left:
+                        neighborPrev && neighborNext
+                          ? "50%"
+                          : neighborPrev
+                            ? "96%"
+                            : "4%",
+                    }}
+                  />
+                  {neighborNext && (
+                    <span className="absolute left-[96%] top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary-foreground" />
+                  )}
+                </div>
+                <div className="relative mx-1 h-4 text-[11px] opacity-90">
+                  {neighborPrev && (
+                    <span className="absolute left-[4%] max-w-[38%] -translate-x-1/2 truncate">
+                      {sapaShortName(neighborPrev)}
+                    </span>
+                  )}
+                  <span
+                    className="absolute max-w-[38%] -translate-x-1/2 truncate font-bold"
+                    style={{
+                      left:
+                        neighborPrev && neighborNext
+                          ? "50%"
+                          : neighborPrev
+                            ? "96%"
+                            : "4%",
+                    }}
+                  >
+                    {sapaShortName(detail.name)}
+                  </span>
+                  {neighborNext && (
+                    <span className="absolute left-[96%] max-w-[38%] -translate-x-1/2 truncate">
+                      {sapaShortName(neighborNext)}
+                    </span>
+                  )}
+                </div>
+              </>
+            )}
           </div>
 
           {state === "loading" && (
@@ -513,7 +651,7 @@ function SapaDetailSheet({
             <>
               <div className="grid grid-cols-3 gap-2">
                 <div className="rounded-xl border border-border bg-card px-2 py-3 text-center">
-                  <span className="block text-[20px] font-extrabold tabular-nums text-foreground">
+                  <span className="block text-[22px] font-extrabold tabular-nums text-foreground">
                     {parkingTotal != null ? `${parkingTotal}台` : "—"}
                   </span>
                   <span className="block text-[11px] leading-tight text-muted-foreground">
@@ -524,7 +662,7 @@ function SapaDetailSheet({
                   </span>
                 </div>
                 <div className="rounded-xl border border-border bg-card px-2 py-3 text-center">
-                  <span className="block text-[20px] font-extrabold tabular-nums text-foreground">
+                  <span className="block text-[22px] font-extrabold tabular-nums text-foreground">
                     {detail.shops.length}件
                   </span>
                   <span className="block text-[11px] leading-tight text-muted-foreground">
@@ -532,7 +670,7 @@ function SapaDetailSheet({
                   </span>
                 </div>
                 <div className="rounded-xl border border-border bg-card px-2 py-3 text-center">
-                  <span className="block text-[20px] font-extrabold text-foreground">
+                  <span className="block text-[22px] font-extrabold text-foreground">
                     {h24.length > 0 ? "24時間" : "—"}
                   </span>
                   <span className="block text-[11px] leading-tight text-muted-foreground">
@@ -559,10 +697,8 @@ function SapaDetailSheet({
               )}
 
               {rows.length > 0 && (
-                <section aria-label="基本情報">
-                  <h3 className="mb-2 text-[15px] font-bold text-foreground">
-                    基本情報
-                  </h3>
+                <section aria-label="基本情報" className="flex flex-col gap-3">
+                  <SectionTitle>基本情報</SectionTitle>
                   <div className="rounded-md border border-border bg-card px-4">
                     <table className="w-full border-collapse text-sm">
                       <tbody>
@@ -587,54 +723,57 @@ function SapaDetailSheet({
                       </tbody>
                     </table>
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                  <p className="text-xs leading-relaxed text-muted-foreground">
                     設備は公式情報に基づきます。公式に項目がない設備は表示していません。営業時間は変更される場合があります。
                   </p>
                 </section>
               )}
 
-              {detail.shops.length > 0 && (
-                <section aria-label="店舗と営業時間">
-                  <h3 className="mb-2 text-[15px] font-bold text-foreground">
-                    店舗と営業時間
-                  </h3>
-                  <ul className="divide-y divide-border rounded-md border border-border bg-card px-4">
-                    {detail.shops.map(([name, category, hours], i) => (
-                      <li key={i} className="flex items-baseline gap-2 py-2.5">
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-bold text-foreground">
-                            {name}
-                          </span>
-                          {category && (
-                            <span className="block text-xs text-muted-foreground">
-                              {category}
-                            </span>
-                          )}
-                        </span>
-                        {hours && (
-                          <span className="shrink-0 text-sm tabular-nums text-foreground">
-                            {hours}
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
+              <section aria-label="店舗と営業時間" className="flex flex-col gap-3">
+                <SectionTitle>店舗と営業時間</SectionTitle>
+                {detail.shops.length > 0 ? (
+                  <SapaShopsInline shops={detail.shops} />
+                ) : (
+                  <p className="rounded-md border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+                    店舗・施設の情報は公式サイトに掲載されていません。
+                  </p>
+                )}
+              </section>
 
-              {(neighborText || aroundSapa.length > 0) && (
-                <section aria-label="隣のSA・PA">
-                  <h3 className="mb-2 text-[15px] font-bold text-foreground">
-                    隣のSA・PA（{detail.route}）
-                  </h3>
-                  <div className="rounded-md border border-border bg-card px-4 py-3 text-sm text-foreground">
-                    {neighborText && <p>{neighborText}</p>}
-                    {aroundSapa.length > 0 && (
-                      <p className={neighborText ? "mt-1.5" : ""}>
-                        {aroundSapa.join(" ／ ")}
-                      </p>
+              {(neighborPrev || neighborNext) && (
+                <section aria-label="隣のSA・PA" className="flex flex-col gap-3">
+                  <SectionTitle>隣のSA・PA（{detail.route}）</SectionTitle>
+                  <div className="grid grid-cols-2 gap-2">
+                    {neighborPrev ? (
+                      <div className="rounded-xl border border-border bg-card px-3 py-2.5 text-sm">
+                        <span className="block text-[11px] text-muted-foreground">
+                          隣の{neighborPrev.endsWith("サービスエリア") ? "SA" : "PA"}
+                          {detail.direction ? `（${detail.direction}）` : ""}
+                        </span>
+                        <span className="font-bold text-primary">
+                          {sapaShortName(neighborPrev)}
+                        </span>
+                      </div>
+                    ) : (
+                      <div />
+                    )}
+                    {neighborNext && (
+                      <div className="rounded-xl border border-border bg-card px-3 py-2.5 text-right text-sm">
+                        <span className="block text-[11px] text-muted-foreground">
+                          隣の{neighborNext.endsWith("サービスエリア") ? "SA" : "PA"}
+                          {detail.direction ? `（${detail.direction}）` : ""}
+                        </span>
+                        <span className="font-bold text-primary">
+                          {sapaShortName(neighborNext)}
+                        </span>
+                      </div>
                     )}
                   </div>
+                  {aroundSapa.length > 0 && (
+                    <p className="text-sm text-foreground">
+                      {aroundSapa.join(" ／ ")}
+                    </p>
+                  )}
                 </section>
               )}
             </>
@@ -672,6 +811,7 @@ export function TrafficApp() {
   const [fareFrom, setFareFrom] = useState<FareIc | null>(null)
   const [fareFromCurrent, setFareFromCurrent] = useState(false)
   const [farePickerOpen, setFarePickerOpen] = useState(false)
+  const [farePickerFor, setFarePickerFor] = useState<"from" | "to">("from")
   const [fareSearch, setFareSearch] = useState("")
   const [fareResult, setFareResult] = useState<FareViewData | null>(null)
   const [fareState, setFareState] = useState<"idle" | "loading" | "error">("idle")
@@ -1060,9 +1200,9 @@ export function TrafficApp() {
       setFareState("error")
     }
   }
-  // 検索シート・結果シート表示中は背後をスクロールさせない
+  // ICポップアップ・検索シート・結果シート表示中は背後をスクロールさせない
   useEffect(() => {
-    if (!farePickerOpen && fareState === "idle" && !fareResult) return
+    if (!fareTo && !farePickerOpen && fareState === "idle" && !fareResult) return
     const scrollY = window.scrollY
     const body = document.body
     const prev = { position: body.style.position, top: body.style.top, overflow: body.style.overflow }
@@ -1077,7 +1217,7 @@ export function TrafficApp() {
       body.style.overflow = prev.overflow
       window.scrollTo(0, scrollY)
     }
-  }, [farePickerOpen, fareState, fareResult])
+  }, [fareTo, farePickerOpen, fareState, fareResult])
 
   // 地図初期化（静的データ取得後）
   useEffect(() => {
@@ -1634,7 +1774,9 @@ export function TrafficApp() {
           count++
           const fareIc = appModeRef.current ? fareIcAt(lon, lat, name) : null
           if (fareIc) {
-            L.circleMarker([lat, lon], { radius: 16, opacity: 0, fillOpacity: 0 })
+            // 当たり判定だけ広げる（見た目は変えない）。SA・PAは半径16＋
+            // ラベルもタップ可なので、ICは半径22＋ラベルもタップ可にする
+            L.circleMarker([lat, lon], { radius: 22, opacity: 0, fillOpacity: 0 })
               .on("click", () => openFareIcRef.current(fareIc))
               .addTo(group)
           }
@@ -1647,7 +1789,11 @@ export function TrafficApp() {
           }).addTo(group)
           if (fareIc) dot.on("click", () => openFareIcRef.current(fareIc))
           if (zoom >= 10 && tryPlaceLabel(lat, lon, name)) {
-            L.marker([lat, lon], { interactive: false, icon: labelIcon(name, "#166534") }).addTo(group)
+            const label = L.marker([lat, lon], {
+              interactive: !!fareIc,
+              icon: labelIcon(name, "#166534"),
+            }).addTo(group)
+            if (fareIc) label.on("click", () => openFareIcRef.current(fareIc))
           }
         }
       }
@@ -1732,7 +1878,7 @@ export function TrafficApp() {
         count++
         const fareIc = appModeRef.current ? fareIcAt(lon, lat, name) : null
         if (fareIc) {
-          L.circleMarker([lat, lon], { radius: 16, opacity: 0, fillOpacity: 0 })
+          L.circleMarker([lat, lon], { radius: 22, opacity: 0, fillOpacity: 0 })
             .on("click", () => openFareIcRef.current(fareIc))
             .addTo(group)
         }
@@ -1746,8 +1892,8 @@ export function TrafficApp() {
         if (fareIc) dot.on("click", () => openFareIcRef.current(fareIc))
         if (zoom >= 11 && tryPlaceLabel(lat, lon, name)) {
           // 拡大時はICもはっきり表示（配置はSA・PA優先のまま）
-          L.marker([lat, lon], {
-            interactive: false,
+          const label = L.marker([lat, lon], {
+            interactive: !!fareIc,
             icon:
               zoom >= 12
                 ? labelIcon(name, "#166534")
@@ -1757,6 +1903,7 @@ export function TrafficApp() {
                     iconSize: [0, 0],
                   }),
           }).addTo(group)
+          if (fareIc) label.on("click", () => openFareIcRef.current(fareIc))
         }
       }
     }
@@ -2221,10 +2368,18 @@ export function TrafficApp() {
       {/* IC料金ポップアップ（appモードのみ） */}
       {appMode && fareTo && !farePickerOpen && fareState === "idle" && !fareResult && (
         <div
-          className="fixed left-1/2 top-1/2 z-[2000] w-[min(92vw,360px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-border bg-card p-4 shadow-xl"
+          className="fixed inset-0 z-[2000] overscroll-contain"
           role="dialog"
+          aria-modal="true"
           aria-label="料金を調べる"
         >
+          <button
+            type="button"
+            aria-label="閉じる"
+            className="absolute inset-0 touch-none bg-foreground/40"
+            onClick={() => setFareTo(null)}
+          />
+          <div className="absolute left-1/2 top-1/2 w-[min(92vw,360px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-border bg-card p-4 shadow-xl">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-lg font-extrabold leading-tight text-foreground">
@@ -2255,6 +2410,7 @@ export function TrafficApp() {
                 variant="secondary"
                 size="sm"
                 onClick={() => {
+                  setFarePickerFor("from")
                   setFareSearch("")
                   setFarePickerOpen(true)
                 }}
@@ -2285,6 +2441,18 @@ export function TrafficApp() {
               <span className="min-w-0 flex-1 truncate font-bold text-foreground">
                 {icDisplayName(fareTo)}
               </span>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setFarePickerFor("to")
+                  setFareSearch("")
+                  setFarePickerOpen(true)
+                }}
+              >
+                変更
+              </Button>
             </div>
           </div>
           <Button
@@ -2295,12 +2463,13 @@ export function TrafficApp() {
           >
             料金を調べる
           </Button>
+          </div>
         </div>
       )}
 
-      {/* 出発ICを選ぶシート（appモードのみ） */}
+      {/* ICを選ぶシート（appモードのみ、出発・到着共通） */}
       {appMode && farePickerOpen && (
-        <div className="fixed inset-0 z-[2000] overscroll-contain" role="dialog" aria-modal="true" aria-label="出発ICを選ぶ">
+        <div className="fixed inset-0 z-[2000] overscroll-contain" role="dialog" aria-modal="true" aria-label={farePickerFor === "from" ? "出発ICを選ぶ" : "到着ICを選ぶ"}>
           <button
             type="button"
             aria-label="閉じる"
@@ -2310,7 +2479,9 @@ export function TrafficApp() {
           <div className="absolute inset-x-0 bottom-0 max-h-[85svh] touch-pan-y overflow-y-auto overscroll-contain rounded-t-2xl bg-card shadow-xl [-webkit-overflow-scrolling:touch]">
             <div className="mx-auto flex max-w-3xl flex-col gap-3 px-4 pb-28 pt-4">
               <div className="mx-auto h-1 w-10 rounded-full bg-muted" />
-              <h2 className="text-base font-extrabold text-foreground">出発ICを選ぶ</h2>
+              <h2 className="text-base font-extrabold text-foreground">
+                {farePickerFor === "from" ? "出発ICを選ぶ" : "到着ICを選ぶ"}
+              </h2>
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -2323,9 +2494,13 @@ export function TrafficApp() {
               {(() => {
                 const q = fareSearch.trim()
                 const pick = (ic: FareIc) => {
-                  setFareFrom(ic)
-                  setFareFromCurrent(false)
-                  fareFromManualRef.current = true
+                  if (farePickerFor === "from") {
+                    setFareFrom(ic)
+                    setFareFromCurrent(false)
+                    fareFromManualRef.current = true
+                  } else {
+                    setFareTo(ic)
+                  }
                   setFarePickerOpen(false)
                 }
                 const row = (ic: FareIc, sub: string, star = false) => (
@@ -2342,7 +2517,8 @@ export function TrafficApp() {
                         </span>
                         <span className="block truncate text-xs text-muted-foreground">{sub}</span>
                       </span>
-                      {fareFrom?.node_id === ic.node_id && (
+                      {(farePickerFor === "from" ? fareFrom : fareTo)?.node_id ===
+                        ic.node_id && (
                         <span className="shrink-0 text-[13px] font-bold text-primary">選択中</span>
                       )}
                     </button>
@@ -2359,7 +2535,12 @@ export function TrafficApp() {
                   )
                 }
                 const pos = currentPosRef.current
-                const base = pos ?? (fareTo ? { lat: fareTo.lat, lon: fareTo.lon } : null)
+                const base =
+                  farePickerFor === "to"
+                    ? fareFrom
+                      ? { lat: fareFrom.lat, lon: fareFrom.lon }
+                      : pos
+                    : (pos ?? (fareTo ? { lat: fareTo.lat, lon: fareTo.lon } : null))
                 const nearby = base
                   ? [...icNodesRef.current]
                       .sort(
@@ -2380,7 +2561,12 @@ export function TrafficApp() {
                     <h3 className="text-[13px] font-bold text-muted-foreground">近い順</h3>
                     <ul>
                       {nearby.map((ic, i) =>
-                        row(ic, i === 0 && pos ? "現在地から近い" : ic.route_name)
+                        row(
+                          ic,
+                          i === 0 && farePickerFor === "from" && pos
+                            ? "現在地から近い"
+                            : ic.route_name
+                        )
                       )}
                     </ul>
                   </>
