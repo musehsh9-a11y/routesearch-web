@@ -285,6 +285,9 @@ function restrictionKind(c: Restriction): RestrictionKind {
   return "other_restriction"
 }
 
+// SA・PAの意味色。IC・JCT（緑）と見分けるため青系にする
+const SAPA_COLOR = { SA: "#2563eb", PA: "#7c3aed" } as const
+
 const RESTRICTION_COLOR: Record<RestrictionKind, string> = {
   lane_restriction: "#d97706",
   chain_restriction: "#1d4ed8",
@@ -1804,7 +1807,7 @@ export function TrafficApp() {
             if (sapaCount >= 120) break
             if (!inBounds(lon, lat)) continue
             sapaCount++
-            const color = type === "SA" ? "#166534" : "#7c3aed"
+            const color = type === "SA" ? SAPA_COLOR.SA : SAPA_COLOR.PA
             L.circleMarker([lat, lon], { radius: 16, opacity: 0, fillOpacity: 0 })
               .bindPopup(sapaPopup(name, detail), { autoPan: false })
               .addTo(group)
@@ -1846,7 +1849,7 @@ export function TrafficApp() {
       if (sapaCount >= 250) break
       sapaCount++
       const hit = matches(detail)
-      const color = type === "SA" ? "#166534" : "#7c3aed"
+      const color = type === "SA" ? SAPA_COLOR.SA : SAPA_COLOR.PA
       L.circleMarker([lat, lon], { radius: 16, opacity: 0, fillOpacity: 0 })
         .bindPopup(sapaPopup(name, detail), { autoPan: false })
         .addTo(group)
@@ -2144,11 +2147,11 @@ export function TrafficApp() {
                     渋滞
                   </li>
                   <li className="flex items-center gap-2">
-                    <span className="inline-block size-2.5 rounded-sm bg-green-800" />
+                    <span className="inline-block size-2.5 rounded-sm" style={{ backgroundColor: SAPA_COLOR.SA }} />
                     SA
                   </li>
                   <li className="flex items-center gap-2">
-                    <span className="inline-block size-2.5 rounded-sm bg-violet-600" />
+                    <span className="inline-block size-2.5 rounded-sm" style={{ backgroundColor: SAPA_COLOR.PA }} />
                     PA
                   </li>
                   <li className="flex items-center gap-2">
