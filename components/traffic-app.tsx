@@ -2233,10 +2233,10 @@ export function TrafficApp() {
         </div>
       )}
 
-      {/* 楽天トラベル アフィリエイトバナー（地図の下・一覧の上。Web表示のみで
-          アプリ埋め込みでは出さない）。バナーHTML自体は改変せず、中央寄せと
-          スマホ幅での収まりは外側ラッパーで制御する */}
-      {mode === "traffic" && !appMode && (
+      {/* 楽天トラベル アフィリエイトバナー（交通・SA・PA両モードとも地図の下。
+          Web表示のみでアプリ埋め込みでは出さない）。バナーHTML自体は改変せず、
+          中央寄せとスマホ幅での収まりは外側ラッパーで制御する */}
+      {!appMode && (
         <div className="app-mode-hide flex flex-col items-center">
           <div className="w-full max-w-[644px]">
             <p className="text-[11px] leading-none text-muted-foreground">PR</p>
