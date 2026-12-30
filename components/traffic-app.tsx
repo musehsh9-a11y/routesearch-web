@@ -36,6 +36,11 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
 const API_URL = "https://kosoku-traffic-watch.musehsh9.workers.dev/api/traffic"
 
+// 楽天トラベル アフィリエイトバナー。楽天の規約によりHTMLは改変禁止のため、
+// 属性・URL・サイズを一切変えずそのまま出力する（幅の制御は外側ラッパー側で行う）。
+const RAKUTEN_TRAVEL_BANNER_HTML =
+  '<a href="https://hb.afl.rakuten.co.jp/hsc/5baf6f52.3c9f3073.5baf4efb.2ebef188/?link_type=pict&ut=eyJwYWdlIjoic2hvcCIsInR5cGUiOiJwaWN0IiwiY29sIjoxLCJjYXQiOiIxIiwiYmFuIjoyMTg4NjQ5LCJhbXAiOmZhbHNlfQ%3D%3D" target="_blank" rel="nofollow sponsored noopener" style="word-wrap:break-word;"><img src="https://hbb.afl.rakuten.co.jp/hsb/5baf6f52.3c9f3073.5baf4efb.2ebef188/?me_id=2100001&me_adv_id=2188649&t=pict" border="0" style="margin:2px" alt="" title=""></a>'
+
 type Point = { lon: number; lat: number } | null
 type Closure = {
   road: string
@@ -2225,6 +2230,21 @@ export function TrafficApp() {
           onDoubleClick={resetMapHeight}
         >
           <span className="h-1.5 w-12 rounded-full bg-muted-foreground/40" />
+        </div>
+      )}
+
+      {/* 楽天トラベル アフィリエイトバナー（地図の下・一覧の上。Web表示のみで
+          アプリ埋め込みでは出さない）。バナーHTML自体は改変せず、中央寄せと
+          スマホ幅での収まりは外側ラッパーで制御する */}
+      {mode === "traffic" && !appMode && (
+        <div className="app-mode-hide flex flex-col items-center">
+          <div className="w-full max-w-[644px]">
+            <p className="text-[11px] leading-none text-muted-foreground">PR</p>
+            <div
+              className="px-[2px] text-center"
+              dangerouslySetInnerHTML={{ __html: RAKUTEN_TRAVEL_BANNER_HTML }}
+            />
+          </div>
         </div>
       )}
 
