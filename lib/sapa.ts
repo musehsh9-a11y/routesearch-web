@@ -51,6 +51,10 @@ export type Sapa = {
 export const sapaList = sapaData as unknown as Sapa[]
 export const sapaBySlug = new Map(sapaList.map((s) => [s.slug, s]))
 
+// 検索公開を試す路線（2026-12-31決定）。まず東名高速道路の上下線全部だけ
+// noindexを外し、表示・クリックを見てから広げるか決める。
+export const SAPA_INDEXED_ROUTES = new Set(["東名高速道路"])
+
 // 施設名の表示用略記（データの正式名は変えない）
 export const sapaShortName = (name: string) =>
   name.replaceAll("サービスエリア", "SA").replaceAll("パーキングエリア", "PA")

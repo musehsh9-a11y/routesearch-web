@@ -7,6 +7,7 @@ import { SectionTitle, SiteFooter, SiteHeader } from "@/components/site-shell"
 import { SapaShops } from "@/components/sapa-shops"
 import {
   SAPA_FACILITY_BADGES,
+  SAPA_INDEXED_ROUTES,
   sapaBySlug,
   sapaList,
   sapaNeighbors,
@@ -35,8 +36,11 @@ export async function generateMetadata({
     title: { absolute: `${title}｜高速料金計算` },
     description,
     alternates: { canonical: `/sapa/${s.slug}/` },
-    // いったん検索に出さない（2026-12-28決定）。sitemap生成側もnoindexを除外する。
-    robots: { index: false, follow: false },
+    // 検索公開は路線単位で試す（2026-12-31決定）。対象外はnoindexのままで、
+    // sitemap生成側もnoindexを除外する。
+    robots: SAPA_INDEXED_ROUTES.has(s.route)
+      ? { index: true, follow: true }
+      : { index: false, follow: false },
   }
 }
 
