@@ -33,6 +33,7 @@ import { SectionTitle } from "@/components/site-shell"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { track } from "@/lib/analytics"
 
 const API_URL = "https://kosoku-traffic-watch.musehsh9.workers.dev/api/traffic"
 
@@ -861,6 +862,30 @@ export function TrafficApp() {
     byName: Map<string, number[]>
   } | null>(null)
   const polylineCacheRef = useRef(new Map<string, [number, number][] | null>())
+  // 楽天バナー表示計測用（外側ラッパーの監視と送信済みフラグ）
+  const rakutenBannerRef = useRef<HTMLDivElement>(null)
+  const rakutenBannerViewSentRef = useRef(false)
+
+  // 楽天バナーの表示回数計測。バナーHTMLには触れず外側ラッパーを監視し、
+  // 半分以上画面に入ったらGA4へ1回だけ送る（モード切替でも重複送信しない）。
+  // GA未読み込み時は送らず監視を続け、次に画面へ入った時に再試行する。
+  useEffect(() => {
+    const el = rakutenBannerRef.current
+    if (!el || rakutenBannerViewSentRef.current) return
+    if (typeof IntersectionObserver === "undefined") return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return
+        if (typeof window.gtag !== "function") return
+        rakutenBannerViewSentRef.current = true
+        track("rakuten_banner_view", { traffic_mode: mode })
+        observer.disconnect()
+      },
+      { threshold: 0.5 },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [appMode, mode])
 
   const load = async () => {
     try {
@@ -2237,7 +2262,7 @@ export function TrafficApp() {
           Web表示のみでアプリ埋め込みでは出さない）。バナーHTML自体は改変せず、
           中央寄せとスマホ幅での収まりは外側ラッパーで制御する */}
       {!appMode && (
-        <div className="app-mode-hide flex flex-col items-center">
+        <div ref={rakutenBannerRef} className="app-mode-hide flex flex-col items-center">
           <div className="w-full max-w-[644px]">
             <p className="text-[11px] leading-none text-muted-foreground">PR</p>
             <div
