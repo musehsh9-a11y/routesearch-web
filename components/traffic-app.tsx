@@ -804,8 +804,8 @@ export function TrafficApp() {
   // アプリ埋め込みモードと、ネイティブ側の通知登録状態
   const [appMode, setAppMode] = useState(false)
   // 交通表示の地図高さ（svh）。境目のドラッグで変更できる。
-  // 初期値はWeb 50、appモードは44（app判定時に切り替える）
-  const [mapHeightSvh, setMapHeightSvh] = useState(50)
+  // 初期値はWeb 55、appモードは44（app判定時に切り替える）
+  const [mapHeightSvh, setMapHeightSvh] = useState(55)
   const mapDragRef = useRef<{ startY: number; startSvh: number } | null>(null)
   const mapInvalidateAtRef = useRef(0)
   const [watches, setWatches] = useState<AppWatch[]>([])
@@ -2043,7 +2043,7 @@ export function TrafficApp() {
     })
   }
   const resetMapHeight = () => {
-    const initial = appMode ? 44 : 50
+    const initial = appMode ? 44 : 55
     setMapHeightSvh(initial)
     applyMapHeight(initial)
     requestAnimationFrame(() => {
@@ -2250,7 +2250,9 @@ export function TrafficApp() {
           role="separator"
           aria-orientation="horizontal"
           aria-label="地図の高さを変更"
-          className="-my-1 flex h-6 shrink-0 cursor-row-resize touch-none select-none items-center justify-center"
+          className={`flex shrink-0 cursor-row-resize touch-none select-none items-center justify-center ${
+            appMode ? "-my-1 h-6" : "-my-2 h-4"
+          }`}
           onPointerDown={onMapHandleDown}
           onPointerMove={onMapHandleMove}
           onPointerUp={onMapHandleUp}
@@ -2265,7 +2267,7 @@ export function TrafficApp() {
           Web表示のみでアプリ埋め込みでは出さない）。バナーHTML自体は改変せず、
           中央寄せとスマホ幅での収まりは外側ラッパーで制御する */}
       {!appMode && (
-        <div ref={rakutenBannerRef} className="app-mode-hide flex flex-col items-center">
+        <div ref={rakutenBannerRef} className="app-mode-hide -mt-2 flex flex-col items-center">
           <div className="w-full max-w-[644px]">
             <p className="text-[11px] leading-none text-muted-foreground">PR</p>
             <div
