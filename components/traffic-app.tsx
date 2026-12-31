@@ -859,7 +859,9 @@ export function TrafficApp() {
   // 隣接ICグラフ（通常路線3,102区間から構築）と区間折れ線キャッシュ
   const graphRef = useRef<{
     verts: [number, number][] // [lon, lat]
-    adj: Map<number, [number, number][]>
+    // [隣接頂点, 距離km, 区間index, 区間形状を逆向きに使うか]
+    adj: Map<number, [number, number, number, boolean][]>
+    segs: [number, number][][] // 区間ごとの実形状 [lon, lat][]
     byName: Map<string, number[]>
   } | null>(null)
   const polylineCacheRef = useRef(new Map<string, [number, number][] | null>())
@@ -1387,7 +1389,7 @@ export function TrafficApp() {
     if (!graphRef.current) {
       const verts: [number, number][] = []
       const index = new Map<string, number>()
-      const adj = new Map<number, [number, number][]>()
+      const adj = new Map<number, [number, number, number, boolean][]>()
       const vid = (lon: number, lat: number) => {
         const k = `${lon.toFixed(5)},${lat.toFixed(5)}`
         let i = index.get(k)
@@ -1401,13 +1403,16 @@ export function TrafficApp() {
       }
       const distKm = (a: [number, number], b: [number, number]) =>
         Math.hypot((a[0] - b[0]) * 0.9, a[1] - b[1]) * 111
-      for (const seg of md.network.features[0].geometry.coordinates) {
+      const segs = md.network.features[0].geometry.coordinates
+      segs.forEach((seg, si) => {
         const a = vid(seg[0][0], seg[0][1])
-        const b = vid(seg[1][0], seg[1][1])
-        const w = distKm(verts[a], verts[b])
-        adj.get(a)!.push([b, w])
-        adj.get(b)!.push([a, w])
-      }
+        const last = seg[seg.length - 1]
+        const b = vid(last[0], last[1])
+        let w = 0
+        for (let i = 1; i < seg.length; i++) w += distKm(seg[i - 1], seg[i])
+        adj.get(a)!.push([b, w, si, false])
+        adj.get(b)!.push([a, w, si, true])
+      })
       const byName = new Map<string, number[]>()
       for (const [lon, lat, name] of md.nodes) {
         const i = index.get(`${lon.toFixed(5)},${lat.toFixed(5)}`)
@@ -1416,9 +1421,9 @@ export function TrafficApp() {
         if (!arr.includes(i)) arr.push(i)
         byName.set(name, arr)
       }
-      graphRef.current = { verts, adj, byName }
+      graphRef.current = { verts, adj, segs, byName }
     }
-    const { verts, adj, byName } = graphRef.current
+    const { verts, adj, segs, byName } = graphRef.current
     const distKm = (a: [number, number], b: [number, number]) =>
       Math.hypot((a[0] - b[0]) * 0.9, a[1] - b[1]) * 111
     // 端点をグラフ頂点へ寄せる。IC名が一致する頂点があれば優先（座標が
@@ -1464,7 +1469,7 @@ export function TrafficApp() {
     } else {
       // A*探索
       const gScore = new Map<number, number>([[s, 0]])
-      const prev = new Map<number, number>()
+      const prev = new Map<number, [number, number, boolean]>()
       const open: [number, number][] = [[distKm(verts[s], verts[t]), s]]
       const closed = new Set<number>()
       while (open.length > 0) {
@@ -1474,29 +1479,34 @@ export function TrafficApp() {
         if (u === t) break
         if (closed.has(u)) continue
         closed.add(u)
-        for (const [v, w] of adj.get(u) || []) {
+        for (const [v, w, si, rev] of adj.get(u) || []) {
           const nd = (gScore.get(u) ?? Infinity) + w
           if (nd < (gScore.get(v) ?? Infinity)) {
             gScore.set(v, nd)
-            prev.set(v, u)
+            prev.set(v, [u, si, rev])
             open.push([nd + distKm(verts[v], verts[t]), v])
           }
         }
       }
       if (prev.has(t)) {
-        const path: number[] = []
+        const edges: [number, boolean][] = []
         let u = t
         while (u !== s) {
-          path.push(u)
-          u = prev.get(u)!
+          const [p, si, rev] = prev.get(u)!
+          edges.push([si, rev])
+          u = p
         }
-        path.push(s)
-        path.reverse()
-        result = [
-          [from.lat, from.lon],
-          ...path.map((i) => [verts[i][1], verts[i][0]] as [number, number]),
-          [to.lat, to.lon],
-        ]
+        edges.reverse()
+        const pts: [number, number][] = []
+        for (const [si, rev] of edges) {
+          const seg = rev ? [...segs[si]].reverse() : segs[si]
+          for (const [lon, lat] of seg) {
+            const pt: [number, number] = [lat, lon]
+            const lastPt = pts[pts.length - 1]
+            if (!lastPt || lastPt[0] !== pt[0] || lastPt[1] !== pt[1]) pts.push(pt)
+          }
+        }
+        result = [[from.lat, from.lon], ...pts, [to.lat, to.lon]]
       }
     }
     polylineCacheRef.current.set(cacheKey, result)
