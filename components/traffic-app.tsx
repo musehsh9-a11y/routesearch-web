@@ -2004,7 +2004,7 @@ export function TrafficApp() {
     refreshLabels()
   }
 
-  // 地図と一覧の境目ドラッグ（交通表示のみ、Web・app共通）。
+  // 地図と一覧の境目ドラッグ（Webは両モード、appは交通表示のみ）。
   // ドラッグ中はReact再描画を避けて地図DOMの高さを直接変え、
   // Leafletの再計算は100ms間引き＋終了時に行う（タイル白抜け防止）。
   const clampMapSvh = (v: number) => Math.min(75, Math.max(25, v))
@@ -2236,7 +2236,7 @@ export function TrafficApp() {
             ref={mapRef}
             className="traffic-map h-[62vh] min-h-[420px] w-full"
             style={
-              mode === "traffic"
+              !(appMode && mode === "sapa")
                 ? { height: `${mapHeightSvh}svh`, minHeight: 0 }
                 : undefined
             }
@@ -2245,7 +2245,7 @@ export function TrafficApp() {
       </Card>
       </div>
 
-      {mode === "traffic" && (
+      {!(appMode && mode === "sapa") && (
         <div
           role="separator"
           aria-orientation="horizontal"
