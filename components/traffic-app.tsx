@@ -803,8 +803,9 @@ export function TrafficApp() {
   const [sapaFilter, setSapaFilter] = useState<number | null>(null)
   // アプリ埋め込みモードと、ネイティブ側の通知登録状態
   const [appMode, setAppMode] = useState(false)
-  // appモード交通表示の地図高さ（svh）。境目のドラッグで変更できる
-  const [mapHeightSvh, setMapHeightSvh] = useState(44)
+  // 交通表示の地図高さ（svh）。境目のドラッグで変更できる。
+  // 初期値はWeb 50、appモードは44（app判定時に切り替える）
+  const [mapHeightSvh, setMapHeightSvh] = useState(50)
   const mapDragRef = useRef<{ startY: number; startSvh: number } | null>(null)
   const mapInvalidateAtRef = useRef(0)
   const [watches, setWatches] = useState<AppWatch[]>([])
@@ -905,6 +906,7 @@ export function TrafficApp() {
     const q = new URLSearchParams(window.location.search)
     if (q.get("app") === "1") {
       setAppMode(true)
+      setMapHeightSvh(44)
       appModeRef.current = true
       loadIcNodes()
       document.documentElement.dataset.appMode = "1"
@@ -2002,7 +2004,7 @@ export function TrafficApp() {
     refreshLabels()
   }
 
-  // 地図と一覧の境目ドラッグ（appモード交通表示のみ）。
+  // 地図と一覧の境目ドラッグ（交通表示のみ、Web・app共通）。
   // ドラッグ中はReact再描画を避けて地図DOMの高さを直接変え、
   // Leafletの再計算は100ms間引き＋終了時に行う（タイル白抜け防止）。
   const clampMapSvh = (v: number) => Math.min(75, Math.max(25, v))
@@ -2041,8 +2043,9 @@ export function TrafficApp() {
     })
   }
   const resetMapHeight = () => {
-    setMapHeightSvh(44)
-    applyMapHeight(44)
+    const initial = appMode ? 44 : 50
+    setMapHeightSvh(initial)
+    applyMapHeight(initial)
     requestAnimationFrame(() => {
       mapInstance.current?.invalidateSize({ pan: false })
       refreshLabels()
@@ -2233,7 +2236,7 @@ export function TrafficApp() {
             ref={mapRef}
             className="traffic-map h-[62vh] min-h-[420px] w-full"
             style={
-              appMode && mode === "traffic"
+              mode === "traffic"
                 ? { height: `${mapHeightSvh}svh`, minHeight: 0 }
                 : undefined
             }
@@ -2242,7 +2245,7 @@ export function TrafficApp() {
       </Card>
       </div>
 
-      {appMode && mode === "traffic" && (
+      {mode === "traffic" && (
         <div
           role="separator"
           aria-orientation="horizontal"
