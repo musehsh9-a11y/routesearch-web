@@ -3,7 +3,7 @@
     "binding": "ASSETS",
     "directory": "./out",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api", "/api/*", "/mcp", "/ic-nodes.json"]
+    "run_worker_first": ["/api", "/api/*", "/mcp", "/ic-nodes.json", "/og/*", "/traffic/"]
   },
   "compatibility_date": "2026-11-24",
   "main": "worker/index.js",
@@ -27,7 +27,12 @@
       "migrations_dir": "migrations"
     }
   ],
+  "r2_buckets": [
+    { "binding": "OGP", "bucket_name": "kosoku-ogp" }
+  ],
   "vars": {
+    // 投稿ごとのOGP差し替え。"on"以外で固定OGPに戻る
+    "OGP_PER_POST": "on",
     // test | live。live切替時は Price ID も本番のものに差し替える
     "STRIPE_MODE": "live",
     "STRIPE_PRICE_STANDARD": "price_1UoPgTBBv7I6174fmkpYfc97",

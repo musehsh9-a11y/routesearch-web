@@ -1231,6 +1231,36 @@ export default {
       // ウィジェットの予測検索（IC名候補）が他サイトから叩く
       return url.pathname === "/api/nodes" ? withCors(response) : response
     }
+    // 投稿ごとのOGP画像（R2 kosoku-ogp、30日で自動削除）。
+    // 画像生成は投稿前にMuse側スクリプトが行い、ここは配信と差し替えだけ。
+    if (/^\/og\/[A-Za-z0-9_-]+\.webp$/.test(url.pathname)) {
+      const obj = await env.OGP.get(url.pathname.slice(1))
+      if (!obj) return new Response("not found", { status: 404 })
+      return new Response(obj.body, {
+        headers: {
+          "content-type": "image/webp",
+          "cache-control": "public, max-age=604800",
+        },
+      })
+    }
+    // /traffic/?og=<id> の時だけ og:image / twitter:image を投稿別画像に差し替える。
+    // vars.OGP_PER_POST が "on" 以外なら今の固定OGPのまま（すぐ止められる）。
+    if (
+      url.pathname === "/traffic/" &&
+      env.OGP_PER_POST === "on" &&
+      /^[A-Za-z0-9_-]+$/.test(url.searchParams.get("og") ?? "")
+    ) {
+      const image = `https://kosoku-ryokin.com/og/${url.searchParams.get("og")}.webp`
+      const response = await env.ASSETS.fetch(request)
+      const html = (await response.text()).replaceAll(
+        "https://kosoku-ryokin.com/traffic-ogp.png",
+        image,
+      )
+      const headers = new Headers(response.headers)
+      headers.delete("content-length")
+      headers.set("cache-control", "public, max-age=300")
+      return new Response(html, { status: response.status, headers })
+    }
     if (url.pathname === "/ic-nodes.json") {
       // ウィジェットがIC候補のローカル検索用に他サイトから取得する。
       // 更新頻度が低いので1時間キャッシュさせる。
