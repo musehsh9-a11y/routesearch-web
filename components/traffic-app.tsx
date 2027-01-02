@@ -56,6 +56,11 @@ const PARKING_COLOR: Record<string, string> = {
   混雑: "#ef8f00",
   満車: "#d32f2f",
 }
+// ピンの枠色。中身はSA青・PA紫のまま、空は枠なし（白枠）で普段どおり
+const PARKING_RING: Record<string, string> = {
+  混雑: "#ef8f00",
+  満車: "#d32f2f",
+}
 
 // 楽天トラベル アフィリエイトバナー。楽天の規約によりHTMLは改変禁止のため、
 // 属性・URL・サイズを一切変えずそのまま出力する（幅の制御は外側ラッパー側で行う）。
@@ -1934,23 +1939,22 @@ export function TrafficApp() {
             sapaCount++
             const parking = parkingFor(lon, lat, name, type)
             const status = parking?.overall.label ?? null
-            const color =
-              (status && PARKING_COLOR[status]) ||
-              (type === "SA" ? SAPA_COLOR.SA : SAPA_COLOR.PA)
+            const ring = (status && PARKING_RING[status]) || null
+            const color = type === "SA" ? SAPA_COLOR.SA : SAPA_COLOR.PA
             const popup = sapaPopup(name, detail, parking)
             L.circleMarker([lat, lon], { radius: 16, opacity: 0, fillOpacity: 0 })
               .bindPopup(popup, { autoPan: false })
               .addTo(group)
             L.circleMarker([lat, lon], {
-              radius: status ? 7 : 6,
-              color: "#fff",
-              weight: 2,
+              radius: ring ? 8 : 6,
+              color: ring ?? "#fff",
+              weight: ring ? 3.5 : 2,
               fillColor: color,
               fillOpacity: 1,
             })
               .bindPopup(popup, { autoPan: false })
               .addTo(group)
-            const label = sapaShortName(name) + (status ? ` ${status}` : "")
+            const label = sapaShortName(name) + (ring ? ` ${status}` : "")
             if (zoom >= 11 && tryPlaceLabel(lat, lon, label)) {
               L.marker([lat, lon], { icon: labelIcon(label, color) })
                 .bindPopup(popup, { autoPan: false })
@@ -1982,17 +1986,16 @@ export function TrafficApp() {
       const hit = matches(detail)
       const parking = parkingFor(lon, lat, name, type)
       const status = parking?.overall.label ?? null
-      const color =
-        (status && PARKING_COLOR[status]) ||
-        (type === "SA" ? SAPA_COLOR.SA : SAPA_COLOR.PA)
+      const ring = (status && PARKING_RING[status]) || null
+      const color = type === "SA" ? SAPA_COLOR.SA : SAPA_COLOR.PA
       const popup = sapaPopup(name, detail, parking)
       L.circleMarker([lat, lon], { radius: 16, opacity: 0, fillOpacity: 0 })
         .bindPopup(popup, { autoPan: false })
         .addTo(group)
       L.circleMarker([lat, lon], {
-        radius: status ? 7 : 6,
-        color: "#fff",
-        weight: 2,
+        radius: ring ? 8 : 6,
+        color: ring ?? "#fff",
+        weight: ring ? 3.5 : 2,
         fillColor: color,
         fillOpacity: hit ? 1 : 0.15,
         opacity: hit ? 1 : 0.3,
@@ -2000,7 +2003,7 @@ export function TrafficApp() {
         .bindPopup(popup, { autoPan: false })
         .addTo(group)
       // 引いたズームでは点中心、寄せたらラベル。非該当は薄く出す
-      const label = sapaShortName(name) + (status ? ` ${status}` : "")
+      const label = sapaShortName(name) + (ring ? ` ${status}` : "")
       if (zoom >= 9 && tryPlaceLabel(lat, lon, label)) {
         L.marker([lat, lon], {
           icon: labelIcon(label, color, hit ? 1 : 0.35),
@@ -2236,17 +2239,17 @@ export function TrafficApp() {
         )}
         {mode === "sapa" && (
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            <span>駐車場</span>
-            {Object.entries(PARKING_COLOR).map(([label, color]) => (
+            <span>駐車場の枠</span>
+            {Object.entries(PARKING_RING).map(([label, color]) => (
               <span key={label} className="inline-flex items-center gap-1">
                 <span
-                  className="inline-block size-2.5 rounded-full"
-                  style={{ background: color }}
+                  className="inline-block size-2.5 rounded-full border-[3px]"
+                  style={{ borderColor: color }}
                 />
                 {label}
               </span>
             ))}
-            <span>色なし＝満空データなし（対象116件）</span>
+            <span>枠なし＝空・データなし（対象116件）</span>
           </p>
         )}
       </div>
