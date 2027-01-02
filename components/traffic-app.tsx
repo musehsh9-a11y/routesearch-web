@@ -36,6 +36,26 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { track } from "@/lib/analytics"
 
 const API_URL = "https://kosoku-traffic-watch.musehsh9.workers.dev/api/traffic"
+// SA・PA駐車場の満空（センサー設置116件のみ。取得失敗時は表示なしで従来どおり）
+const PARKING_API_URL =
+  "https://kosoku-traffic-watch.musehsh9.workers.dev/api/sapa-parking"
+type ParkingStatus = { code: string; label: string | null }
+type ParkingItem = {
+  road: string | null
+  direction: string | null
+  name: string | null
+  type: string | null
+  overall: ParkingStatus
+  small: ParkingStatus
+  large: ParkingStatus
+  point: { lon: number; lat: number } | null
+  updated_at: string | null
+}
+const PARKING_COLOR: Record<string, string> = {
+  空: "#2e9e4f",
+  混雑: "#ef8f00",
+  満車: "#d32f2f",
+}
 
 // 楽天トラベル アフィリエイトバナー。楽天の規約によりHTMLは改変禁止のため、
 // 属性・URL・サイズを一切変えずそのまま出力する（幅の制御は外側ラッパー側で行う）。
@@ -137,8 +157,21 @@ const escapeHtml = (s: string) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
 
-function sapaPopup(name: string, detail: SapaDetail | null): string {
-  if (!detail) return `<b>${escapeHtml(sapaShortName(name))}</b>`
+function sapaPopup(
+  name: string,
+  detail: SapaDetail | null,
+  parkingItem?: ParkingItem | null
+): string {
+  const parkingLine = parkingItem?.overall.label
+    ? `駐車場 <b style="color:${PARKING_COLOR[parkingItem.overall.label] ?? "#111"}">${escapeHtml(parkingItem.overall.label)}</b>` +
+      `（小型 ${escapeHtml(parkingItem.small.label ?? "—")}・大型 ${escapeHtml(parkingItem.large.label ?? "—")}）` +
+      (parkingItem.updated_at ? ` ${escapeHtml(parkingItem.updated_at.slice(11, 16))}時点` : "")
+    : null
+  if (!detail)
+    return (
+      `<b>${escapeHtml(sapaShortName(name))}</b>` +
+      (parkingLine ? `<br>${parkingLine}` : "")
+    )
   const [route, mask, parkingLarge, parkingSmall, gasHours, detailPath] =
     detail
   const facilities = SAPA_FACILITIES.filter((_, i) => mask & (1 << i))
@@ -150,6 +183,7 @@ function sapaPopup(name: string, detail: SapaDetail | null): string {
     parkingSmall != null ? `小型${parkingSmall}台` : null,
   ].filter(Boolean)
   if (parking.length > 0) lines.push(`駐車 ${parking.join("・")}`)
+  if (parkingLine) lines.push(parkingLine)
   if (gasHours) lines.push(`給油 ${escapeHtml(gasHours)}`)
   if (detailPath && detailPath.startsWith("/sapa/")) {
     if (isAppMode()) {
@@ -834,6 +868,7 @@ export function TrafficApp() {
   const openFareIcRef = useRef<(ic: FareIc) => void>(() => {})
   const modeRef = useRef<"traffic" | "sapa">("traffic")
   const sapaFilterRef = useRef<number | null>(null)
+  const parkingRef = useRef<ParkingItem[]>([])
 
   const mapRef = useRef<HTMLDivElement>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -903,6 +938,20 @@ export function TrafficApp() {
     }
   }
 
+  const loadParking = async () => {
+    try {
+      const r = await fetch(PARKING_API_URL)
+      if (!r.ok) return
+      const json = await r.json()
+      if (json?.ok && Array.isArray(json.items)) {
+        parkingRef.current = json.items
+        refreshLabels()
+      }
+    } catch {
+      // 満空が取れなくても地図は従来表示のまま
+    }
+  }
+
   useEffect(() => {
     // URLパラメータ（投稿リンクのズーム先・タブ）を先に読む
     const q = new URLSearchParams(window.location.search)
@@ -931,7 +980,11 @@ export function TrafficApp() {
     // 初回取得と5分ごとの再取得（外部APIとの同期）
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load()
-    const t = setInterval(load, 5 * 60 * 1000)
+    loadParking()
+    const t = setInterval(() => {
+      load()
+      loadParking()
+    }, 5 * 60 * 1000)
     return () => clearInterval(t)
   }, [])
 
@@ -1820,6 +1873,25 @@ export function TrafficApp() {
       })
     const inBounds = (lon: number, lat: number) =>
       lon >= b.getWest() && lon <= b.getEast() && lat >= b.getSouth() && lat <= b.getNorth()
+    // 満空データとの突合: 施設名（略記）一致＋座標が近いもの。方向は
+    // 上下線で座標がほぼ同じため、最も近い1件を採用する
+    const parkingFor = (lon: number, lat: number, name: string, type: string) => {
+      // EXPASA海老名SA / NEOPASA静岡SA のような冠名は満空側にないため外す
+      const base = sapaShortName(name).replace(/^(EXPASA|NEOPASA)/, "")
+      // EXPASA海老名 のように種別が名前に含まれない施設がある
+      const names = [base, `${base}${type}`]
+      let best: ParkingItem | null = null
+      let bestDist = 0.05
+      for (const item of parkingRef.current) {
+        if (!item.point || !item.name || !names.includes(item.name)) continue
+        const d = Math.hypot(item.point.lon - lon, item.point.lat - lat)
+        if (d < bestDist) {
+          bestDist = d
+          best = item
+        }
+      }
+      return best
+    }
 
     if (!sapaMode) {
       const drawNodes = () => {
@@ -1860,22 +1932,28 @@ export function TrafficApp() {
             if (sapaCount >= 120) break
             if (!inBounds(lon, lat)) continue
             sapaCount++
-            const color = type === "SA" ? SAPA_COLOR.SA : SAPA_COLOR.PA
+            const parking = parkingFor(lon, lat, name, type)
+            const status = parking?.overall.label ?? null
+            const color =
+              (status && PARKING_COLOR[status]) ||
+              (type === "SA" ? SAPA_COLOR.SA : SAPA_COLOR.PA)
+            const popup = sapaPopup(name, detail, parking)
             L.circleMarker([lat, lon], { radius: 16, opacity: 0, fillOpacity: 0 })
-              .bindPopup(sapaPopup(name, detail), { autoPan: false })
+              .bindPopup(popup, { autoPan: false })
               .addTo(group)
             L.circleMarker([lat, lon], {
-              radius: 6,
+              radius: status ? 7 : 6,
               color: "#fff",
               weight: 2,
               fillColor: color,
               fillOpacity: 1,
             })
-              .bindPopup(sapaPopup(name, detail), { autoPan: false })
+              .bindPopup(popup, { autoPan: false })
               .addTo(group)
-            if (zoom >= 11 && tryPlaceLabel(lat, lon, sapaShortName(name))) {
-              L.marker([lat, lon], { icon: labelIcon(sapaShortName(name), color) })
-                .bindPopup(sapaPopup(name, detail), { autoPan: false })
+            const label = sapaShortName(name) + (status ? ` ${status}` : "")
+            if (zoom >= 11 && tryPlaceLabel(lat, lon, label)) {
+              L.marker([lat, lon], { icon: labelIcon(label, color) })
+                .bindPopup(popup, { autoPan: false })
                 .addTo(group)
             }
           }
@@ -1902,26 +1980,32 @@ export function TrafficApp() {
       if (sapaCount >= 250) break
       sapaCount++
       const hit = matches(detail)
-      const color = type === "SA" ? SAPA_COLOR.SA : SAPA_COLOR.PA
+      const parking = parkingFor(lon, lat, name, type)
+      const status = parking?.overall.label ?? null
+      const color =
+        (status && PARKING_COLOR[status]) ||
+        (type === "SA" ? SAPA_COLOR.SA : SAPA_COLOR.PA)
+      const popup = sapaPopup(name, detail, parking)
       L.circleMarker([lat, lon], { radius: 16, opacity: 0, fillOpacity: 0 })
-        .bindPopup(sapaPopup(name, detail), { autoPan: false })
+        .bindPopup(popup, { autoPan: false })
         .addTo(group)
       L.circleMarker([lat, lon], {
-        radius: 6,
+        radius: status ? 7 : 6,
         color: "#fff",
         weight: 2,
         fillColor: color,
         fillOpacity: hit ? 1 : 0.15,
         opacity: hit ? 1 : 0.3,
       })
-        .bindPopup(sapaPopup(name, detail), { autoPan: false })
+        .bindPopup(popup, { autoPan: false })
         .addTo(group)
       // 引いたズームでは点中心、寄せたらラベル。非該当は薄く出す
-      if (zoom >= 9 && tryPlaceLabel(lat, lon, sapaShortName(name))) {
+      const label = sapaShortName(name) + (status ? ` ${status}` : "")
+      if (zoom >= 9 && tryPlaceLabel(lat, lon, label)) {
         L.marker([lat, lon], {
-          icon: labelIcon(sapaShortName(name), color, hit ? 1 : 0.35),
+          icon: labelIcon(label, color, hit ? 1 : 0.35),
         })
-          .bindPopup(sapaPopup(name, detail), { autoPan: false })
+          .bindPopup(popup, { autoPan: false })
           .addTo(group)
       }
     }
@@ -2149,6 +2233,21 @@ export function TrafficApp() {
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
+        )}
+        {mode === "sapa" && (
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span>駐車場</span>
+            {Object.entries(PARKING_COLOR).map(([label, color]) => (
+              <span key={label} className="inline-flex items-center gap-1">
+                <span
+                  className="inline-block size-2.5 rounded-full"
+                  style={{ background: color }}
+                />
+                {label}
+              </span>
+            ))}
+            <span>色なし＝満空データなし（対象116件）</span>
+          </p>
         )}
       </div>
 
